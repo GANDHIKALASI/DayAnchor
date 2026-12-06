@@ -1,0 +1,153 @@
+package com.dayanchor.app
+
+import android.content.Intent
+import android.os.Bundle
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.dayanchor.app.ui.MainViewModel
+import com.dayanchor.app.ui.screens.ActiveFocusScreen
+import com.dayanchor.app.ui.screens.PlanScreen
+import com.dayanchor.app.ui.screens.ProgressScreen
+import com.dayanchor.app.ui.screens.ProtectionScreen
+import com.dayanchor.app.ui.screens.TodayScreen
+import com.dayanchor.app.ui.theme.DayAnchorTheme
+
+private enum class TopDestination(
+    val route: String,
+    val label: String,
+    val icon: ImageVector,
+) {
+    TODAY("today", "Today", Icons.Outlined.Home),
+    PROTECTION("protection", "Protection", Icons.Outlined.Shield),
+    PLAN("plan", "Plan", Icons.Outlined.CalendarMonth),
+    PROGRESS("progress", "Progress", Icons.Outlined.Insights),
+}
+
+private const val ROUTE_ACTIVE_FOCUS = "active_focus"
+
+class MainActivity : ComponentActivity() {
+    private val viewModel: MainViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            DayAnchorTheme {
+                DayAnchorRoot(
+                    viewModel = viewModel,
+                    onOpenAccessibilitySettings = {
+                        startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                    },
+                )
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.refreshProtectionHealth()
+    }
+}
+
+@Composable
+private fun DayAnchorRoot(
+    viewModel: MainViewModel,
+    onOpenAccessibilitySettings: () -> Unit,
+) {
+    val navController = rememberNavController()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route
+
+    Scaffold(
+        bottomBar = {
+            if (currentRoute != ROUTE_ACTIVE_FOCUS) {
+                NavigationBar {
+                    TopDestination.entries.forEach { dest ->
+                        NavigationBarItem(
+                            selected = currentRoute == dest.route,
+                            onClick = {
+                                navController.navigate(dest.route) {
+                                    popUpTo(TopDestination.TODAY.route) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            icon = { Icon(dest.icon, contentDescription = dest.label) },
+                            label = { Text(dest.label) },
+                        )
+                    }
+                }
+            }
+        },
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = TopDestination.TODAY.route,
+            modifier = Modifier.padding(innerPadding),
+        ) {
+            composable(TopDestination.TODAY.route) {
+                TodayScreen(
+                    uiState = uiState,
+                    onSelectDuration = viewModel::selectDuration,
+                    onSelectSubject = viewModel::selectSubject,
+                    onStartFocus = {
+                        viewModel.startFocusSession()
+                        navController.navigate(ROUTE_ACTIVE_FOCUS)
+                    },
+                    onOpenActiveFocus = { navController.navigate(ROUTE_ACTIVE_FOCUS) },
+                    onOpenProtection = { navController.navigate(TopDestination.PROTECTION.route) },
+                )
+            }
+            composable(ROUTE_ACTIVE_FOCUS) {
+                ActiveFocusScreen(
+                    uiState = uiState,
+                    onPauseOrResume = viewModel::pauseOrResumeSession,
+                    onFinish = { viewModel.finishOrCancelSession(completed = true) },
+                    onCancel = { viewModel.finishOrCancelSession(completed = false) },
+                    onDoneBackToToday = {
+                        viewModel.resetToIdle()
+                        navController.popBackStack(TopDestination.TODAY.route, inclusive = false)
+                    },
+                )
+            }
+            composable(TopDestination.PROTECTION.route) {
+                ProtectionScreen(
+                    uiState = uiState,
+                    onToggleRule = viewModel::toggleRule,
+                    onOpenAccessibilitySettings = onOpenAccessibilitySettings,
+                )
+            }
+            composable(TopDestination.PLAN.route) {
+                PlanScreen()
+            }
+            composable(TopDestination.PROGRESS.route) {
+                ProgressScreen(uiState = uiState)
+            }
+        }
+    }
+}
+

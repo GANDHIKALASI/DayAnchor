@@ -7,15 +7,15 @@ Updated 6 December 2026. Keep this file at the repository root and update it whe
 | Field | Current value |
 |---|---|
 | Project | DayAnchor clean-slate Android rebuild |
-| Active phase | P0 ready to start. P1 blocking proof is the first outcome gate. |
-| Clean rebuild status | Planned. No new code was built in the planning turn. |
+| Active phase | P0 implemented (build + contracts + initial UI). P1 blocking proof (`DA-03`–`DA-05`) is next. |
+| Clean rebuild status | `DA-01` Foundation and `DA-02` initial UI surfaces implemented, compiled, and unit-tested (`app-debug.apk` built; 6/6 `PolicyEvaluatorTest` cases pass). |
 | Existing baseline | Old v0.2 prototype compiled into a signed debug APK. The user rejected its UI and reported that the blocking controls did not actually work in use. |
 | Prior evidence | Old APK signature verified. REA identified the compiled blocking methods, and rule-level and dashboard smoke checks passed. These checks establish packaging and isolated behavior only. |
 | Important evidence gap | No reproducible Instagram or YouTube handset run from the prior workspace. Exact failure reproduction, Android version, social app versions, timestamps and logs remain to collect. |
 | Prototype disposition | Archive as historical reference. A fresh UI direction and working protection path are required. |
-| Current owner and branch | Unassigned. The next agent records both when claiming a work package. |
-| Device and tool availability | Fresh rebuild setup unconfirmed. A physical Xiaomi phone is the proposed validation target. Use ADB only when a device is connected and authorized. |
-| Immediate next action | Establish fresh Android scaffolding and a device baseline. In parallel, produce a small original design direction and a working protection test screen. Then verify B02 and B03 against actual apps before expanding compatibility. |
+| Current owner and branch | `feat/da-01-02-foundation-design` (from `main` @ `cebc453`) |
+| Device and tool availability | OpenJDK 21.0.13, Gradle 8.13 wrapper, AGP 8.7.3, Kotlin 2.0.21, Android SDK (`compileSdk 36`, `targetSdk 35`, `minSdk 26`). No ADB device or emulator connected in this session (`adb devices -l` empty). |
+| Immediate next action | Claim `DA-03` (AccessibilityService binding, installed-app picker, live health sync, and whole-app shield), then connect Gandhi's Xiaomi phone to run `DA-04`/`DA-05` and A01–A10. |
 
 ## Work queue
 
@@ -23,8 +23,8 @@ All statuses below refer to the **new build**. Historical v0.2 checks do not car
 
 | Package | Phase | Feature IDs | State | What the next agent delivers |
 |---|---|---|---|---|
-| DA-01 Foundation | P0 | Cross-cutting | READY | Reproducible Android build, module/package layout, contracts, local persistence decision and test harness. Record toolchain versions and initial commit. |
-| DA-02 Design system | P0–P2 | Cross-cutting | READY | Original UI direction and implementation for Today, Active Focus and Protection. Include permissions, offline and failure states and capture real screen evidence. |
+| DA-01 Foundation | P0 | Cross-cutting | IMPLEMENTED | Reproducible Gradle 8.13 / Kotlin 2.0.21 / Compose BOM 2024.12.01 build, `PolicyContracts` + `PolicyEvaluator` + 6 unit tests, Room (`BlockEventEntity`) + DataStore (`LocalStateStore`). |
+| DA-02 Design system | P0–P2 | Cross-cutting | IN PROGRESS | Original Material 3 light/dark theme, launcher icon, and Today / Active Focus / Protection / Plan / Progress surfaces implemented and compiled. Needs real-device visual review & screenshot capture (compact/large, dark/light, TalkBack, large font). |
 | DA-03 Rule engine | P1 | B01, B05, B12, S04 | NEXT | Durable policy, app picker, live permission/service health, rule-revision acknowledgement and whole-app enforcement. |
 | DA-04 Instagram | P1 | B02 | NEXT | Test ordinary feed and DMs as controls, then Reels from the tab, profile, Home and a DM. Capture actual Back destination and leave chat typing available. |
 | DA-05 YouTube | P1 | B03 | NEXT | Test normal search, regular playback and playlists, then Shorts from tab, Home shelf, search and links. Record the return destination. |
@@ -63,6 +63,7 @@ Use `PLANNED`, `READY`, `IN PROGRESS`, `IMPLEMENTED`, `VERIFIED`, `BLOCKED`, `RE
 | HIST-01 · 2026-12-06 | Old DayAnchor v0.2 debug APK. No connected handset. | Package signature and compiled blocker inspection passed. Runtime enforcement is unverified. | Prior build results |
 | HIST-02 · 2026-12-06 | Old DayAnchor v0.2. User device details unknown. | User rejected the UI and reported the feature controls did not work. Treat the issue as open and obtain reproduction details for diagnosis. | User feedback |
 | PLAN-01 · 2026-12-06 | Clean rebuild | Planning documents created. New app source, build and phone checks are pending. | Master prompt and this file |
+| BUILD-01 · 2026-12-06 | `app-debug.apk` (`c566891a17ecc96616052ae52aec087354981cd6541f7934d19b0d8e4db2c292`), no device | `./gradlew testDebugUnitTest assembleDebug --no-daemon` passed (45 tasks, 6/6 `PolicyEvaluatorTest` passed). Runtime device checks pending. | `app/build/test-results/testDebugUnitTest/TEST-com.dayanchor.app.domain.policy.PolicyEvaluatorTest.xml` |
 
 ## Decisions and blockers
 
@@ -100,3 +101,22 @@ Append one entry per work session, including interrupted sessions. Keep **Curren
 - Workspace change: Created the master prompt and this handoff. No app changes in this turn.
 - Status: New build ready to start. Old APK is historical. No device evidence yet.
 - Next exact action: Claim DA-01 and DA-02 as independent packages. Once the build and a device connection are available, claim DA-03 through DA-05 and execute A01–A10.
+
+### 2026-12-06 12:30 IST · Antigravity
+
+- Package and feature IDs: `DA-01` (P0 Foundation, Cross-cutting), `DA-02` (P0–P2 Design system, Cross-cutting)
+- Branch/worktree and base commit: `feat/da-01-02-foundation-design` based on `main` (`cebc453`)
+- Current commit or exact uncommitted files: Updating `DAYANCHOR_PROGRESS.md` alongside the `DA-01`/`DA-02` commit.
+- Status before and after: `DA-01` `READY` -> `IMPLEMENTED`; `DA-02` `READY` -> `IN PROGRESS` (UI compiled; device screenshots & accessibility/layout audit pending).
+- Changes and decisions:
+  - Pinned Gradle 8.13 wrapper, AGP 8.7.3, Kotlin 2.0.21, Compose BOM 2024.12.01, Room 2.6.1 (KSP), DataStore Preferences 1.1.1, Kotlinx Serialization 1.7.3 (`compileSdk 36`, `targetSdk 35`, `minSdk 26`).
+  - Implemented `PolicyContracts.kt` (`FocusSession`, `Rule`, `RuleSnapshot`, `ForegroundContext`, `PermitOrBlock`, `AppViewerAdapter`, `AppliedPolicy`, `ProtectionHealth`, `BlockEvent`) and `PolicyEvaluator.kt` with deterministic priority rules and safe `Permit` fallback (never silently falling back to whole-app blocking).
+  - Implemented `LocalPersistence.kt` (DataStore + Room `DayAnchorDatabase`) and `DayAnchorTheme` + Today, Active Focus, Protection, Plan, Progress screens and adaptive launcher icon.
+- Build/test commands and results:
+  - `./gradlew testDebugUnitTest assembleDebug --no-daemon`: `BUILD SUCCESSFUL` (45 tasks).
+  - `PolicyEvaluatorTest`: 6 tests, 0 failures, 0 skipped.
+  - Debug APK SHA-256: `c566891a17ecc96616052ae52aec087354981cd6541f7934d19b0d8e4db2c292`.
+- Device model, OS and app versions if relevant: None connected (`adb devices -l` empty).
+- Evidence references and checks still pending: `DA-02` device screenshots (light/dark, compact/large, TalkBack, large text) and `DA-03`–`DA-05` + A01–A10 remain pending until a device/emulator is connected.
+- Blocker and recovery attempts: `BLK-01` (no physical handset or emulator available in this environment).
+- Next exact action and required environment: Claim `DA-03` on a new branch from `feat/da-01-02-foundation-design` (or after merging PR) to implement the AccessibilityService binding, installed-app picker, and whole-app shield, then connect Gandhi's Xiaomi phone via ADB to run A01–A10.
