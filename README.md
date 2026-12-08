@@ -4,7 +4,15 @@
 
 <br /><br />
 
-**Protect your study time by stopping short-form video feeds while keeping messages, search, and full-length lectures accessible.**
+<p>
+  <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026--35)-1E5C54?style=for-the-badge&logo=android&logoColor=white" alt="Android 8.0+ (API 26-35)" />
+  <img src="https://img.shields.io/badge/Release-v0.3.0--preview.1-D4653B?style=for-the-badge" alt="Preview v0.3.0-preview.1" />
+  <img src="https://img.shields.io/badge/Unit%20Tests-37%2F37%20passing-2A7B62?style=for-the-badge" alt="37 of 37 Unit Tests Passing" />
+  <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-172427?style=for-the-badge&logo=kotlin&logoColor=5CB8A9" alt="Kotlin and Jetpack Compose" />
+  <img src="https://img.shields.io/badge/Privacy-100%25%20Local--First-172427?style=for-the-badge" alt="100% Local-First Privacy" />
+</p>
+
+<h3>Stop short-form video loops. Keep messages, search, and lectures open.</h3>
 
 <p>
   <a href="https://github.com/GANDHIKALASI/DayAnchor/releases"><strong>Download Pre-release APK</strong></a>
@@ -15,26 +23,53 @@
   &nbsp;·&nbsp;
   <a href="DAYANCHOR_PROGRESS.md"><strong>Roadmap &amp; Progress</strong></a>
   &nbsp;·&nbsp;
-  <a href="docs/IOS_FEASIBILITY_PLAN.md"><strong>iOS Feasibility</strong></a>
+  <a href="https://github.com/GANDHIKALASI/DayAnchor/blob/docs/da-14-ios-feasibility/docs/IOS_FEASIBILITY_PLAN.md"><strong>iOS Feasibility</strong></a>
   &nbsp;·&nbsp;
   <a href="https://github.com/GANDHIKALASI/DayAnchor/issues"><strong>Report an Issue</strong></a>
 </p>
 
-> **Preview Status (`v0.3.0-preview.1`)** — DayAnchor is in active development for **Android 8.0+ (API 26–35)**. The current GitHub Release is a **pre-release preview**, not a stable release.
+> **Preview Build (`v0.3.0-preview.1`)** — DayAnchor is in active development for Android. The current GitHub Release is a **pre-release preview**, not a final stable release.
 
 </div>
 
 ---
 
-## Why DayAnchor?
+## Core Capabilities
 
-Most focus blockers force an all-or-nothing choice: lock yourself out of an entire app, or leave infinite-scroll feeds wide open. DayAnchor separates **short-form video viewers** from the tools you actually opened the app to use.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <h4>Selective Short-Form Protection</h4>
+      Detects and closes <strong>Instagram Reels</strong> and <strong>YouTube Shorts</strong> viewers on-device while leaving DMs, search, and full-length lectures usable.
+    </td>
+    <td width="50%" valign="top">
+      <h4>Focus Timer, Pomodoro &amp; Strict Mode</h4>
+      Supports Countdown, Pomodoro intervals, Stopwatch, study subjects, and <strong>Strict Mode</strong> to prevent backing out mid-session.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h4>Schedules, Quotas &amp; Whole-App Shield</h4>
+      Configure <code>Always on</code>, <code>Focus only</code>, or <code>Scheduled</code> rules, daily time quotas, YouTube Study Mode, Website Blocking, and an optional full-app shield.
+    </td>
+    <td width="50%" valign="top">
+      <h4>Calm Experience &amp; Local Insights</h4>
+      Includes 7-day screen-time insights, streaks, curated themes, procedural focus audio, a home-screen widget, and local JSON backup.
+    </td>
+  </tr>
+</table>
+
+---
+
+## Selective Protection vs. Whole-App Blocking
+
+Most blockers force an all-or-nothing tradeoff. DayAnchor separates **infinite-scroll video viewers** from the parts of an app you actually need:
 
 | Scenario | Traditional App Blocker | DayAnchor |
 |---|---|---|
-| **Open Instagram to reply to a friend's DM** | Entire app blocked | **Allowed** — DMs stay usable; Reels viewer closes automatically |
-| **Search YouTube for a lecture or tutorial** | Entire app blocked | **Allowed** — Search & normal videos play; Shorts viewer closes |
-| **Need zero distractions during deep study** | Entire app blocked | **Optional Whole-App Shield** (`BlockedShieldActivity`) |
+| **Open Instagram to reply to a DM** | Entire app blocked | **Allowed** — DMs stay open; Reels viewer closes automatically |
+| **Search YouTube for a lecture** | Entire app blocked | **Allowed** — Search &amp; normal videos play; Shorts viewer closes |
+| **Need zero distractions for deep study** | Entire app blocked | **Optional Whole-App Shield** (`BlockedShieldActivity`) |
 
 ```mermaid
 flowchart LR
@@ -56,30 +91,30 @@ flowchart LR
 <table>
   <tr>
     <td align="center" width="33%">
-      <img src="docs/screenshots/today_v2_light.png" width="230" alt="DayAnchor Today screen showing Countdown, Stopwatch, Pomodoro, Strict Mode, and Theme and Sound controls" /><br />
-      <sub><strong>Today</strong> — Focus timer, Pomodoro, Strict Mode &amp; audio</sub>
+      <img src="docs/screenshots/today_v2_light.png" width="220" alt="DayAnchor Today screen showing Countdown, Stopwatch, Pomodoro, Strict Mode, and Theme and Sound controls" /><br />
+      <sub><strong>Today</strong><br />Focus timer, Pomodoro, Strict Mode &amp; audio</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/screenshots/active_focus_light.png" width="230" alt="DayAnchor Active Focus timer screen with countdown ring and pause/stop controls" /><br />
-      <sub><strong>Active Focus</strong> — Live session ring &amp; controls</sub>
+      <img src="docs/screenshots/active_focus_light.png" width="220" alt="DayAnchor Active Focus timer screen with countdown ring and pause/stop controls" /><br />
+      <sub><strong>Active Focus</strong><br />Live session ring &amp; session controls</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/screenshots/protection_light.png" width="230" alt="DayAnchor Protection screen showing Enforcement health and selective Reels and Shorts toggles" /><br />
-      <sub><strong>Protection</strong> — Enforcement health &amp; selective toggles</sub>
+      <img src="docs/screenshots/protection_light.png" width="220" alt="DayAnchor Protection screen showing Enforcement health and selective Reels and Shorts toggles" /><br />
+      <sub><strong>Protection</strong><br />Enforcement health &amp; selective toggles</sub>
     </td>
   </tr>
   <tr>
     <td align="center" width="33%">
-      <img src="docs/screenshots/plan_light.png" width="230" alt="DayAnchor Plan screen showing recurring focus schedules and rule scopes" /><br />
-      <sub><strong>Plan</strong> — Recurring schedules &amp; rule scopes</sub>
+      <img src="docs/screenshots/plan_light.png" width="220" alt="DayAnchor Plan screen showing recurring focus schedules and rule scopes" /><br />
+      <sub><strong>Plan</strong><br />Recurring schedules &amp; rule scopes</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/screenshots/progress_light.png" width="230" alt="DayAnchor Progress screen showing 7-day chart, streak, and screen time summary" /><br />
-      <sub><strong>Progress</strong> — 7-day chart, streaks &amp; usage</sub>
+      <img src="docs/screenshots/progress_light.png" width="220" alt="DayAnchor Progress screen showing 7-day chart, streak, and screen time summary" /><br />
+      <sub><strong>Progress</strong><br />7-day chart, streaks &amp; usage insights</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/screenshots/blocked_shield_light.png" width="230" alt="DayAnchor BlockedShieldActivity pausing a blocked app with remaining focus time" /><br />
-      <sub><strong>Whole-App Shield</strong> — Optional full-app pause screen</sub>
+      <img src="docs/screenshots/blocked_shield_light.png" width="220" alt="DayAnchor BlockedShieldActivity pausing a blocked app with remaining focus time" /><br />
+      <sub><strong>Whole-App Shield</strong><br />Optional full-app pause screen</sub>
     </td>
   </tr>
 </table>
@@ -88,16 +123,16 @@ flowchart LR
 
 ---
 
-## Feature & Verification Matrix
+## Feature &amp; Verification Matrix
 
-DayAnchor tracks 15 work packages in [DAYANCHOR_PROGRESS.md](DAYANCHOR_PROGRESS.md). Everything below is categorized strictly by what has been verified:
+DayAnchor tracks 15 work packages in [DAYANCHOR_PROGRESS.md](DAYANCHOR_PROGRESS.md). Capabilities are categorized strictly by actual verification level:
 
 | Tier | Capabilities | Evidence &amp; Scope |
 |---|---|---|
-| **Device-verified** | Selective **Instagram Reels** &amp; **YouTube Shorts** closing (`DA-04` partial, `DA-05`), **Whole-app blocking shield** (`DA-03`) | Tested on **Xiaomi `24066PC95I` (Android 16)** with **Instagram `457.0.0.55.73`** and **YouTube `21.47.483`** (`A03`–`A07`, `A09` passing) |
+| **Device-verified** | Selective **Instagram Reels** &amp; **YouTube Shorts** closing (`DA-04` partial, `DA-05`), **Whole-app blocking shield** (`DA-03`) | Verified on **Xiaomi `24066PC95I` (Android 16)** with **Instagram `457.0.0.55.73`** and **YouTube `21.47.483`** (`A03`–`A07`, `A09` passing) |
 | **Implemented &amp; unit-tested** | Focus Timer, Pomodoro, Stopwatch &amp; Subjects (`DA-01`, `DA-06`), Recurring Schedules &amp; Quotas (`DA-02`), Strict Mode (`DA-07`), Insights &amp; Streaks (`DA-08`), YouTube Study Mode &amp; Website Blocking (`DA-10`), Themes &amp; Focus Audio (`DA-11`), Local Backup (`DA-12`), Optional Self-Hosted Focus Groups (`DA-13`) | Implemented in Kotlin / Jetpack Compose; **37/37 unit tests passing** (`./gradlew testDebugUnitTest`) |
 | **Experimental / unverified** | **Facebook Reels** &amp; **Snapchat Spotlight** adapters (`DA-09`), multi-window check (`B08`) | Implemented and covered by unit tests (`ViewerAdaptersTest`), pending physical device testing; `A01`–`A02` (IG DM Reel links), `A08`, and `A10` are also pending live re-verification |
-| **Planned / scoped** | **iOS &amp; iPadOS** Screen Time (`DA-14`) | Architectural feasibility plan in [docs/IOS_FEASIBILITY_PLAN.md](docs/IOS_FEASIBILITY_PLAN.md); no iOS build exists yet |
+| **Planned / scoped** | **iOS &amp; iPadOS** Screen Time (`DA-14`) | Scoped in [IOS_FEASIBILITY_PLAN.md](https://github.com/GANDHIKALASI/DayAnchor/blob/docs/da-14-ios-feasibility/docs/IOS_FEASIBILITY_PLAN.md); no iOS build exists yet |
 
 ---
 
