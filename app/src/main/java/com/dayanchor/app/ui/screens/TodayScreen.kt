@@ -20,6 +20,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
@@ -30,6 +31,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -68,6 +70,7 @@ fun TodayScreen(
     onOpenActiveFocus: () -> Unit,
     onOpenProtection: () -> Unit,
     onOpenThemeAndSound: () -> Unit,
+    onOpenSettingsAndGroups: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val durations = listOf(15, 25, 45, 60)
@@ -101,20 +104,31 @@ fun TodayScreen(
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onBackground,
             )
-            AssistChip(
-                onClick = onOpenThemeAndSound,
-                leadingIcon = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                AssistChip(
+                    onClick = onOpenThemeAndSound,
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.MusicNote,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    },
+                    label = {
+                        val soundLabel = uiState.appearancePrefs.soundId.displayName
+                        Text("${uiState.appearancePrefs.themeId.displayName} · $soundLabel")
+                    },
+                )
+                IconButton(onClick = onOpenSettingsAndGroups) {
                     Icon(
-                        imageVector = Icons.Outlined.MusicNote,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
+                        imageVector = Icons.Outlined.Settings,
+                        contentDescription = "Settings and Focus Groups",
                     )
-                },
-                label = {
-                    val soundLabel = uiState.appearancePrefs.soundId.displayName
-                    Text("${uiState.appearancePrefs.themeId.displayName} · $soundLabel")
-                },
-            )
+                }
+            }
         }
 
         // Primary focus launch card

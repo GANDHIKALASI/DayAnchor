@@ -4,6 +4,7 @@ import android.app.AppOpsManager
 import android.app.Application
 import android.content.ComponentName
 import android.content.Context
+import android.net.Uri
 import android.os.Process
 import android.os.SystemClock
 import android.provider.Settings
@@ -17,6 +18,12 @@ import com.dayanchor.app.data.local.InstalledAppInfo
 import com.dayanchor.app.data.local.InstalledAppsRepository
 import com.dayanchor.app.data.local.LocalStateStore
 import com.dayanchor.app.data.local.UsageQuotaRepository
+import com.dayanchor.app.data.remote.FocusGroupClient
+import com.dayanchor.app.data.remote.FocusGroupConfig
+import com.dayanchor.app.data.remote.RoomLeaderboardResponse
+import com.dayanchor.app.domain.backup.BackupHistoryItem
+import com.dayanchor.app.domain.backup.BackupSerializer
+import com.dayanchor.app.domain.backup.DayAnchorBackup
 import com.dayanchor.app.domain.insights.AppCategory
 import com.dayanchor.app.domain.insights.AppUsageSummary
 import com.dayanchor.app.domain.insights.CategoryBreakdown
@@ -85,6 +92,10 @@ data class DayAnchorUiState(
     val appUsageList: List<AppUsageSummary> = emptyList(),
     val categoryBreakdown: CategoryBreakdown = CategoryBreakdown(),
     val appCategoryOverrides: Map<String, AppCategory> = emptyMap(),
+    val focusGroupConfig: FocusGroupConfig = FocusGroupConfig(),
+    val backupStatusMessage: String? = null,
+    val groupRoom: RoomLeaderboardResponse? = null,
+    val groupStatusMessage: String? = null,
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -95,6 +106,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val installedAppsRepo = InstalledAppsRepository(application)
     private val usageQuotaRepo = UsageQuotaRepository(application)
     private val audioEngine = FocusAudioEngine(application)
+    private val groupClient = FocusGroupClient()
 
     private val selectedMode = MutableStateFlow(FocusMode.COUNTDOWN)
     private val selectedDurationMinutes = MutableStateFlow(25)
@@ -102,6 +114,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val strictModeSelected = MutableStateFlow(false)
     private val permissionFlags = MutableStateFlow(false to false)
     private val installedApps = MutableStateFlow<List<InstalledAppInfo>>(emptyList())
+    private val backupStatusMessage = MutableStateFlow<String?>(null)
+    private val groupStatusState = MutableStateFlow<Pair<RoomLeaderboardResponse?, String?>>(null to null)
 
     private var tickerJob: Job? = null
 
@@ -123,8 +137,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         store.websitePolicyConfig,
         store.schedules,
         store.appCategoryOverrides,
-    ) { ytStudy, webPolicy, schedules, catOverrides ->
-        StudyWebSchedState(ytStudy, webPolicy, schedules, catOverrides)
+        store.focusGroupConfig,
+    ) { ytStudy, webPolicy, schedules, catOverrides, groupCfg ->
+        StudyWebSchedState(ytStudy, webPolicy, schedules, catOverrides, groupCfg)
+    }
+
+    private val extraUiFlow = combine(
+        backupStatusMessage,
+        groupStatusState,
+    ) { backupMsg, groupPair ->
+        backupMsg to groupPair
     }
 
     private val progressDataFlow = combine(
@@ -134,6 +156,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         focusHistoryDao.observeAll(),
         store.appearancePrefs,
         studyAndWebFlow,
+        extraUiFlow,
     ) { values ->
         @Suppress("UNCHECKED_CAST")
         val subjects = values[0] as List<String>
@@ -143,6 +166,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val history = values[3] as List<FocusHistoryEntity>
         val appearance = values[4] as StudyAppearancePrefs
         val studyWebSched = values[5] as StudyWebSchedState
+        @Suppress("UNCHECKED_CAST")
+        val extra = values[6] as Pair<String?, Pair<RoomLeaderboardResponse?, String?>>
         ProgressData(
             subjects = subjects,
             dailyGoalMinutes = goalMin,
@@ -153,6 +178,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             websitePolicyConfig = studyWebSched.webPolicy,
             schedules = studyWebSched.schedules,
             categoryOverrides = studyWebSched.categoryOverrides,
+            focusGroupConfig = studyWebSched.focusGroupConfig,
+            backupStatusMessage = extra.first,
+            groupRoom = extra.second.first,
+            groupStatusMessage = extra.second.second,
         )
     }
 
@@ -241,6 +270,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             appUsageList = appUsageSummaries,
             categoryBreakdown = catBreakdown,
             appCategoryOverrides = progress.categoryOverrides,
+            focusGroupConfig = progress.focusGroupConfig,
+            backupStatusMessage = progress.backupStatusMessage,
+            groupRoom = progress.groupRoom,
+            groupStatusMessage = progress.groupStatusMessage,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -476,6 +509,119 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         viewModelScope.launch {
             store.saveAppCategoryOverrides(currentOverrides + (packageName to nextCat))
+        }
+    }
+
+    fun setDailyGoalMinutes(minutes: Int) {
+        viewModelScope.launch {
+            store.saveDailyGoalMinutes(minutes)
+        }
+    }
+
+    fun clearFocusHistory() {
+        viewModelScope.launch(Dispatchers.IO) {
+            focusHistoryDao.clearAll()
+        }
+    }
+
+    fun exportBackupToUri(uri: Uri) {
+        val state = uiState.value
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val backup = DayAnchorBackup(
+                    schemaVersion = DayAnchorBackup.CURRENT_SCHEMA_VERSION,
+                    exportedAtEpochMs = System.currentTimeMillis(),
+                    ruleSnapshot = state.ruleSnapshot,
+                    schedules = state.schedules,
+                    pomodoroConfig = state.pomodoroConfig,
+                    subjects = state.subjects,
+                    dailyGoalMinutes = state.dailyGoalMinutes,
+                    appearancePrefs = state.appearancePrefs,
+                    youtubeStudyConfig = state.youtubeStudyConfig,
+                    websitePolicyConfig = state.websitePolicyConfig,
+                    appCategoryOverrides = state.appCategoryOverrides,
+                    focusHistory = state.focusHistory.map {
+                        BackupHistoryItem(
+                            id = it.id,
+                            completedAtEpochMs = it.completedAtEpochMs,
+                            localDateKey = it.localDateKey,
+                            subjectTag = it.subjectTag,
+                            mode = it.mode,
+                            durationSec = it.durationSec,
+                            completedNormally = it.completedNormally,
+                        )
+                    },
+                )
+                val jsonText = BackupSerializer.encode(backup)
+                app.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(jsonText.toByteArray(Charsets.UTF_8))
+                } ?: error("Unable to open destination file")
+            }.onSuccess {
+                backupStatusMessage.value = "Backup exported successfully."
+            }.onFailure { err ->
+                backupStatusMessage.value = "Export failed: ${err.message}"
+            }
+        }
+    }
+
+    fun importBackupFromUri(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                val raw = app.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: error("Unable to read backup file")
+                val backup = BackupSerializer.decode(raw).getOrThrow()
+                store.saveRuleSnapshot(backup.ruleSnapshot)
+                store.saveSchedules(backup.schedules)
+                store.savePomodoroConfig(backup.pomodoroConfig)
+                if (backup.subjects.isNotEmpty()) store.saveSubjects(backup.subjects)
+                store.saveDailyGoalMinutes(backup.dailyGoalMinutes)
+                store.saveAppearancePrefs(backup.appearancePrefs)
+                store.saveYouTubeStudyConfig(backup.youtubeStudyConfig)
+                store.saveWebsitePolicyConfig(backup.websitePolicyConfig)
+                store.saveAppCategoryOverrides(backup.appCategoryOverrides)
+                focusHistoryDao.insertAll(
+                    backup.focusHistory.map {
+                        FocusHistoryEntity(
+                            id = it.id,
+                            completedAtEpochMs = it.completedAtEpochMs,
+                            localDateKey = it.localDateKey,
+                            subjectTag = it.subjectTag,
+                            mode = it.mode,
+                            durationSec = it.durationSec,
+                            completedNormally = it.completedNormally,
+                        )
+                    },
+                )
+            }.onSuccess {
+                backupStatusMessage.value = "Backup restored successfully."
+            }.onFailure { err ->
+                backupStatusMessage.value = "Import failed: ${err.message}"
+            }
+        }
+    }
+
+    fun joinOrSyncGroup(config: FocusGroupConfig) {
+        viewModelScope.launch {
+            store.saveFocusGroupConfig(config)
+            groupStatusState.value = groupStatusState.value.first to "Syncing..."
+            val state = uiState.value
+            val result = groupClient.syncAndFetchRoom(
+                config = config,
+                focusedMinutesToday = state.todayFocusedSeconds / 60,
+                streakDays = state.streakDays,
+            )
+            result.onSuccess { room ->
+                groupStatusState.value = room to "Synced with ${room.roomName}"
+            }.onFailure { err ->
+                groupStatusState.value = null to "Sync error: ${err.message}"
+            }
+        }
+    }
+
+    fun leaveGroup() {
+        viewModelScope.launch {
+            store.saveFocusGroupConfig(FocusGroupConfig())
+            groupStatusState.value = null to "Left room (solo local mode active)"
         }
     }
 
@@ -748,6 +894,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val webPolicy: WebsitePolicyConfig,
         val schedules: List<FocusSchedule>,
         val categoryOverrides: Map<String, AppCategory>,
+        val focusGroupConfig: FocusGroupConfig,
     )
 
     private data class ProgressData(
@@ -760,5 +907,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val websitePolicyConfig: WebsitePolicyConfig,
         val schedules: List<FocusSchedule>,
         val categoryOverrides: Map<String, AppCategory>,
+        val focusGroupConfig: FocusGroupConfig,
+        val backupStatusMessage: String?,
+        val groupRoom: RoomLeaderboardResponse?,
+        val groupStatusMessage: String?,
     )
 }

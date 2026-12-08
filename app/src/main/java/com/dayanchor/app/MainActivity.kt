@@ -4,8 +4,10 @@ import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -90,6 +92,21 @@ private fun DayAnchorRoot(
     var showThemeSoundSheet by androidx.compose.runtime.remember {
         androidx.compose.runtime.mutableStateOf(false)
     }
+    var showSettingsSheet by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf(false)
+    }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) viewModel.exportBackupToUri(uri)
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) viewModel.importBackupFromUri(uri)
+    }
 
     Scaffold(
         bottomBar = {
@@ -134,6 +151,7 @@ private fun DayAnchorRoot(
                     onOpenActiveFocus = { navController.navigate(ROUTE_ACTIVE_FOCUS) },
                     onOpenProtection = { navController.navigate(TopDestination.PROTECTION.route) },
                     onOpenThemeAndSound = { showThemeSoundSheet = true },
+                    onOpenSettingsAndGroups = { showSettingsSheet = true },
                 )
             }
             composable(ROUTE_ACTIVE_FOCUS) {
@@ -200,6 +218,23 @@ private fun DayAnchorRoot(
             onVolumeChange = viewModel::setSoundVolume,
             onToggleMute = viewModel::toggleSoundMute,
             onDismiss = { showThemeSoundSheet = false },
+        )
+    }
+
+    if (showSettingsSheet) {
+        com.dayanchor.app.ui.screens.SettingsAndGroupsSheet(
+            uiState = uiState,
+            backupStatusMessage = uiState.backupStatusMessage,
+            groupRoom = uiState.groupRoom,
+            groupStatusMessage = uiState.groupStatusMessage,
+            onSetDailyGoal = viewModel::setDailyGoalMinutes,
+            onExportBackup = { exportLauncher.launch("dayanchor-backup.json") },
+            onImportBackup = { importLauncher.launch(arrayOf("application/json", "*/*")) },
+            onJoinOrSyncGroup = viewModel::joinOrSyncGroup,
+            onLeaveGroup = viewModel::leaveGroup,
+            onClearFocusHistory = viewModel::clearFocusHistory,
+            onClearBlockHistory = viewModel::clearBlockHistory,
+            onDismiss = { showSettingsSheet = false },
         )
     }
 }

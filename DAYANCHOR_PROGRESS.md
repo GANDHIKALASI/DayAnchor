@@ -7,13 +7,13 @@ Updated 6 December 2026. Keep this file at the repository root and update it whe
 | Field | Current value |
 |---|---|
 | Project | DayAnchor clean-slate Android rebuild |
-| Active phase | P3 (`DA-08` Insights: `I01`–`I03`) implemented & unit-tested (32/32 pass). Next: `DA-13` (Self-hosted Focus Groups `S01`–`S03`) or `DA-12` (Backup/Restore `I08`). |
-| Clean rebuild status | `DA-01`–`DA-08`, `DA-10`, and `DA-11` (`I06`, `I07`) compiled (`app-debug.apk`), unit-tested (32/32 pass). |
+| Active phase | P5/P6 (`DA-12` Backup/Restore `I08` + `DA-13` Opt-in Self-Hosted Focus Groups `S01`–`S04`) implemented & unit-tested (34/34 pass). Next: `DA-06` Onboarding (`F10`), `DA-09` Facebook/Snapchat (`B04`), or reconnect `24066PC95I` for full-suite device QA. |
+| Clean rebuild status | `DA-01`–`DA-08`, `DA-10`, `DA-11` (`I06`, `I07`), `DA-12` (`I08`), and `DA-13` (`S01`–`S04`) compiled (`app-debug.apk`), unit-tested (34/34 pass). |
 | Existing baseline | Old v0.2 prototype compiled into a signed debug APK. The user rejected its UI and reported that the blocking controls did not actually work in use. |
 | Prior evidence | Old APK signature verified. REA identified the compiled blocking methods, and rule-level and dashboard smoke checks passed. These checks establish packaging and isolated behavior only. |
 | Important evidence gap | No reproducible Instagram or YouTube handset run from the prior workspace. Exact failure reproduction, Android version, social app versions, timestamps and logs remain to collect. |
 | Prototype disposition | Archive as historical reference. A fresh UI direction and working protection path are required. |
-| Current owner and branch | `feat/da-08-insights` (from `feat/da-07-schedules-quotas` @ `24dc565`) |
+| Current owner and branch | `feat/da-12-13-backup-groups` (from `feat/da-08-insights` @ `04aea70`) |
 | Device and tool availability | Xiaomi POCO `24066PC95I` (`breeze_p_in`, Android 16) connected via ADB (`4ba7d4e0`). Instagram `457.0.0.55.73`, YouTube `21.47.483`. |
 | Immediate next action | Complete `A01`/`A02` (Instagram DM Reel link) and `A08`/`A10` on `24066PC95I`, then build `DA-06` (Pomodoro `F03`), `DA-07` (Strict Mode `B07`), `DA-11` (Themes & Focus Audio `I06`/`I07`), `DA-10` (YouTube Study Mode `B09` & Website Blocking `B10`/`B11`), and `DA-13` (Focus Groups `S01`/`S02`). |
 
@@ -34,8 +34,8 @@ All statuses below refer to the **new build**. Historical v0.2 checks do not car
 | DA-09 More blocking adapters | P4 | B04, B05, B08, B13 | PLANNED | Verify Facebook and Snapchat separately, custom rules, inline coverage and supported multi-window behavior. Document any unavailable protection. |
 | DA-10 Channels and websites | P4 | B09–B11 | IMPLEMENTED | `YouTubeStudyConfig` + `YouTubeStudyEvaluator` (`B09`), `WebsitePolicyConfig` + `WebsitePolicyEvaluator` (`B10` adult/domain blocklist, `B11` Browser Study Mode allowlist for Chrome/Brave/Firefox/Samsung/Edge/Opera), DataStore persistence, `ProtectionScreen` UI, `BlockedShieldActivity` reasons, and 4 `StudyModeContractsTest` cases. |
 | DA-11 Study experience | P5 | F11, I04–I07 | IN PROGRESS | `I06` (4 study themes incl. Aurora Forest) & `I07` (6 on-device PCM focus sounds + volume/mute + `AudioManager` focus handoff + 2 `FocusSoundGeneratorTest` cases) implemented. Nudges (`F11`), widget (`I04`), stamps (`I05`) pending. |
-| DA-12 Local data and dashboard | P5 | I08 | PLANNED | Backup/restore, import/export versions and local-data dashboard. |
-| DA-13 Self-hosted groups | P6 | S01–S04 | PLANNED | Optional identity/sync, private invitations, rooms, presence, leaderboards, reactions and deletion. |
+| DA-12 Local data and dashboard | P5 | I08 | IMPLEMENTED | `DayAnchorBackup` + `BackupSerializer` (versioned JSON schema v1, SAF export/import for rules, schedules, subjects, goal, themes/audio, Study Mode, categories & history) + 2 `BackupSerializerTest` cases. Self-hosted web dashboard pending. |
+| DA-13 Self-hosted groups | P6 | S01–S04 | IMPLEMENTED | Opt-in `FocusGroupClient` (`POST /api/v1/rooms/sync` with server URL, invite code, display name, leave flow, and solo offline fallback), `SettingsAndGroupsSheet` UI, and `S04` clear study history / shield events. Live server QA pending. |
 | DA-14 Apple feasibility | P7 | S05 | PLANNED | Entitlement and platform checks, followed by a scoped iOS/iPad plan. |
 | DA-15 Product-reference decisions | Reference | S06, S07 | DECIDED | Free use. No paywall or ads. Optional feedback lives in Settings. Revisit only on explicit product direction. |
 
@@ -71,6 +71,7 @@ Use `PLANNED`, `READY`, `IN PROGRESS`, `IMPLEMENTED`, `VERIFIED`, `BLOCKED`, `RE
 | BUILD-05 · 2026-12-08 | `app-debug.apk` (`72eb2daa25b0164562e041eac6c1bf29adbfbc5503b7def560a85a0ef4d49c68`), `24066PC95I` | `./gradlew testDebugUnitTest assembleDebug --no-daemon` passed (45 tasks, 26/26 unit tests including 4 `StudyModeContractsTest` cases) and installed on `24066PC95I`. | `app/build/test-results/testDebugUnitTest/TEST-*.xml` |
 | BUILD-06 · 2026-12-08 | `app-debug.apk` (`d4e389b1e9bc0e5385e3c4a02f263f926ffba15b80f7d99084becf678f1c8764`), no device | `./gradlew testDebugUnitTest assembleDebug --no-daemon` passed (45 tasks, 29/29 unit tests including 3 `ScheduleAndQuotaTest` cases). `adb devices -l` empty at finish; device install pending reconnect. | `app/build/test-results/testDebugUnitTest/TEST-*.xml` |
 | BUILD-07 · 2026-12-08 | `app-debug.apk` (`57e7fa291cc7d20eb755382a85946be7ea0ec2de65231dcb0da8b69be8591d5b`), no device | `./gradlew testDebugUnitTest assembleDebug --no-daemon` passed (45 tasks, 32/32 unit tests including 3 `InsightsCalculatorTest` cases). | `app/build/test-results/testDebugUnitTest/TEST-*.xml` |
+| BUILD-08 · 2026-12-08 | `app-debug.apk` (`f5437ce1feca6cc2a5b249870fb1b9a59dac8366f3fb5969ce7a954fe6837380`), no device | `./gradlew testDebugUnitTest assembleDebug --no-daemon` passed (45 tasks, 34/34 unit tests including 2 `BackupSerializerTest` cases). | `app/build/test-results/testDebugUnitTest/TEST-*.xml` |
 
 ## Decisions and blockers
 

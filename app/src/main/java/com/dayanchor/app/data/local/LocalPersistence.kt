@@ -18,6 +18,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.dayanchor.app.data.remote.FocusGroupConfig
 import com.dayanchor.app.domain.insights.AppCategory
 import com.dayanchor.app.domain.media.StudyAppearancePrefs
 import com.dayanchor.app.domain.policy.FocusMode
@@ -81,6 +82,9 @@ interface FocusHistoryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(entry: FocusHistoryEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(entries: List<FocusHistoryEntity>)
+
     @Query("SELECT * FROM focus_history ORDER BY completedAtEpochMs DESC LIMIT :limit")
     fun observeRecent(limit: Int = 50): Flow<List<FocusHistoryEntity>>
 
@@ -89,6 +93,9 @@ interface FocusHistoryDao {
 
     @Query("SELECT COALESCE(SUM(durationSec), 0) FROM focus_history WHERE localDateKey = :dateKey")
     fun observeTotalSecondsForDate(dateKey: String): Flow<Int>
+
+    @Query("DELETE FROM focus_history")
+    suspend fun clearAll()
 }
 
 @Database(
@@ -154,6 +161,7 @@ class LocalStateStore(private val context: Context) {
     private val keyWebsitePolicyConfig = stringPreferencesKey("website_policy_config_json")
     private val keySchedules = stringPreferencesKey("focus_schedules_json")
     private val keyCategoryOverrides = stringPreferencesKey("app_category_overrides_json")
+    private val keyFocusGroupConfig = stringPreferencesKey("focus_group_config_json")
 
     val ruleSnapshot: Flow<RuleSnapshot> = context.dayAnchorDataStore.data.map { prefs ->
         val raw = prefs[keyRuleSnapshot]
@@ -240,6 +248,15 @@ class LocalStateStore(private val context: Context) {
         }
     }
 
+    val focusGroupConfig: Flow<FocusGroupConfig> = context.dayAnchorDataStore.data.map { prefs ->
+        val raw = prefs[keyFocusGroupConfig]
+        if (raw != null) {
+            runCatching { json.decodeFromString<FocusGroupConfig>(raw) }.getOrElse { FocusGroupConfig() }
+        } else {
+            FocusGroupConfig()
+        }
+    }
+
     suspend fun saveRuleSnapshot(snapshot: RuleSnapshot) {
         context.dayAnchorDataStore.edit { prefs ->
             prefs[keyRuleSnapshot] = json.encodeToString(snapshot)
@@ -297,6 +314,12 @@ class LocalStateStore(private val context: Context) {
     suspend fun saveAppCategoryOverrides(overrides: Map<String, AppCategory>) {
         context.dayAnchorDataStore.edit { prefs ->
             prefs[keyCategoryOverrides] = json.encodeToString(overrides)
+        }
+    }
+
+    suspend fun saveFocusGroupConfig(config: FocusGroupConfig) {
+        context.dayAnchorDataStore.edit { prefs ->
+            prefs[keyFocusGroupConfig] = json.encodeToString(config)
         }
     }
 
