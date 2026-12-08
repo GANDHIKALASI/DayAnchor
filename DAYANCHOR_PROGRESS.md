@@ -7,13 +7,13 @@ Updated 6 December 2026. Keep this file at the repository root and update it whe
 | Field | Current value |
 |---|---|
 | Project | DayAnchor clean-slate Android rebuild |
-| Active phase | P4 (`DA-09` Facebook/Snapchat experimental adapters `B04`, multi-window protection `B08`, inline separation `B13`) implemented & unit-tested (37/37 pass). Next: `DA-14` Apple iOS/iPadOS feasibility (`S05`) or real-device QA on `A01`–`A02`. |
+| Active phase | P0–P6 implemented (37/37 unit tests pass; `v0.3.0-preview.1` pre-released on GitHub). `DA-14` (`S05`) iOS feasibility plan scoped. Next: merge `feat/da-09-facebook-snapchat-adapters` & `docs/da-14-ios-feasibility` and run interactive `A01`–`A02` DM Reel link QA. |
 | Clean rebuild status | `DA-01`–`DA-13` compiled (`app-debug.apk`), unit-tested (37/37 pass), and installed on `24066PC95I`. |
 | Existing baseline | Old v0.2 prototype compiled into a signed debug APK. The user rejected its UI and reported that the blocking controls did not actually work in use. |
 | Prior evidence | Old APK signature verified. REA identified the compiled blocking methods, and rule-level and dashboard smoke checks passed. These checks establish packaging and isolated behavior only. |
 | Important evidence gap | No reproducible Instagram or YouTube handset run from the prior workspace. Exact failure reproduction, Android version, social app versions, timestamps and logs remain to collect. |
 | Prototype disposition | Archive as historical reference. A fresh UI direction and working protection path are required. |
-| Current owner and branch | `feat/da-09-facebook-snapchat-adapters` (from `main` @ `63b52a4`, tagged `v0.3.0-preview.1`) |
+| Current owner and branch | `docs/da-14-ios-feasibility` (from `feat/da-09-facebook-snapchat-adapters` @ `2fe65ea`) |
 | Device and tool availability | Xiaomi POCO `24066PC95I` (`breeze_p_in`, Android 16) connected via ADB (`4ba7d4e0`). Instagram `457.0.0.55.73`, YouTube `21.47.483`. |
 | Immediate next action | Publish pre-release `v0.3.0-preview.1` on GitHub Releases (staged APK + `.sha256`), then proceed to `DA-09` (Facebook/Snapchat `B04`, `B08`, `B13`) and remaining `A01`/`A02` DM Reel checks. |
 
@@ -36,7 +36,7 @@ All statuses below refer to the **new build**. Historical v0.2 checks do not car
 | DA-11 Study experience | P5 | F11, I04–I07 | IMPLEMENTED | `I06` (4 study themes incl. Aurora Forest), `I07` (6 on-device PCM focus sounds + `AudioManager` focus handoff), `I04` (`DayAnchorWidgetProvider` home-screen widget), `F11` (Anchor companion nudges with Mute), and `I05` (`StudyStampEntity` `MIGRATION_2_3` + Stamp Book). |
 | DA-12 Local data and dashboard | P5 | I08 | IMPLEMENTED | `DayAnchorBackup` + `BackupSerializer` (versioned JSON schema v1, SAF export/import for rules, schedules, subjects, goal, themes/audio, Study Mode, categories & history) + 2 `BackupSerializerTest` cases. Self-hosted web dashboard pending. |
 | DA-13 Self-hosted groups | P6 | S01–S04 | IMPLEMENTED | Opt-in `FocusGroupClient` (`POST /api/v1/rooms/sync` with server URL, invite code, display name, leave flow, and solo offline fallback), `SettingsAndGroupsSheet` UI, and `S04` clear study history / shield events. Live server QA pending. |
-| DA-14 Apple feasibility | P7 | S05 | PLANNED | Entitlement and platform checks, followed by a scoped iOS/iPad plan. |
+| DA-14 Apple feasibility | P7 | S05 | DECIDED | Scoped feasibility & entitlement plan written in `docs/IOS_FEASIBILITY_PLAN.md` (Apple Screen Time APIs mapped; explicitly documents that cross-app Reels/Shorts UI interception is Android-only). Implementation gated on macOS/Xcode + Apple `family-controls` entitlement. |
 | DA-15 Product-reference decisions | Reference | S06, S07 | DECIDED | Free use. No paywall or ads. Optional feedback lives in Settings. Revisit only on explicit product direction. |
 
 Use `PLANNED`, `READY`, `IN PROGRESS`, `IMPLEMENTED`, `VERIFIED`, `BLOCKED`, `REOPENED`, or `DECIDED`. `IMPLEMENTED` means code exists. `VERIFIED` requires evidence matching the phase gate. If a feature or supported app version breaks after a release, move it to `REOPENED` and keep the older result for comparison.
