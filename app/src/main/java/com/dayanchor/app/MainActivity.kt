@@ -20,6 +20,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -55,7 +56,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            DayAnchorTheme {
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            DayAnchorTheme(themeId = uiState.appearancePrefs.themeId) {
                 DayAnchorRoot(
                     viewModel = viewModel,
                     onOpenAccessibilitySettings = {
@@ -85,6 +87,9 @@ private fun DayAnchorRoot(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
+    var showThemeSoundSheet by androidx.compose.runtime.remember {
+        androidx.compose.runtime.mutableStateOf(false)
+    }
 
     Scaffold(
         bottomBar = {
@@ -128,6 +133,7 @@ private fun DayAnchorRoot(
                     },
                     onOpenActiveFocus = { navController.navigate(ROUTE_ACTIVE_FOCUS) },
                     onOpenProtection = { navController.navigate(TopDestination.PROTECTION.route) },
+                    onOpenThemeAndSound = { showThemeSoundSheet = true },
                 )
             }
             composable(ROUTE_ACTIVE_FOCUS) {
@@ -137,6 +143,7 @@ private fun DayAnchorRoot(
                     onFinish = { viewModel.finishOrCancelSession(completed = true) },
                     onCancel = { viewModel.finishOrCancelSession(completed = false) },
                     onEmergencyExit = viewModel::emergencyExitSession,
+                    onOpenThemeAndSound = { showThemeSoundSheet = true },
                     onDoneBackToToday = {
                         viewModel.resetToIdle()
                         navController.popBackStack(TopDestination.TODAY.route, inclusive = false)
@@ -162,6 +169,17 @@ private fun DayAnchorRoot(
                 ProgressScreen(uiState = uiState)
             }
         }
+    }
+
+    if (showThemeSoundSheet) {
+        com.dayanchor.app.ui.screens.ThemeAndSoundSheet(
+            prefs = uiState.appearancePrefs,
+            onSelectTheme = viewModel::selectTheme,
+            onSelectSound = viewModel::selectSound,
+            onVolumeChange = viewModel::setSoundVolume,
+            onToggleMute = viewModel::toggleSoundMute,
+            onDismiss = { showThemeSoundSheet = false },
+        )
     }
 }
 

@@ -18,6 +18,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.dayanchor.app.domain.media.StudyAppearancePrefs
 import com.dayanchor.app.domain.policy.FocusMode
 import com.dayanchor.app.domain.policy.FocusSession
 import com.dayanchor.app.domain.policy.FocusSessionState
@@ -141,6 +142,7 @@ class LocalStateStore(private val context: Context) {
     private val keyPomodoroConfig = stringPreferencesKey("pomodoro_config_json")
     private val keySubjects = stringPreferencesKey("subjects_json")
     private val keyDailyGoalMinutes = intPreferencesKey("daily_goal_minutes")
+    private val keyAppearancePrefs = stringPreferencesKey("appearance_prefs_json")
 
     val ruleSnapshot: Flow<RuleSnapshot> = context.dayAnchorDataStore.data.map { prefs ->
         val raw = prefs[keyRuleSnapshot]
@@ -182,6 +184,15 @@ class LocalStateStore(private val context: Context) {
         prefs[keyDailyGoalMinutes] ?: 120
     }
 
+    val appearancePrefs: Flow<StudyAppearancePrefs> = context.dayAnchorDataStore.data.map { prefs ->
+        val raw = prefs[keyAppearancePrefs]
+        if (raw != null) {
+            runCatching { json.decodeFromString<StudyAppearancePrefs>(raw) }.getOrElse { StudyAppearancePrefs() }
+        } else {
+            StudyAppearancePrefs()
+        }
+    }
+
     suspend fun saveRuleSnapshot(snapshot: RuleSnapshot) {
         context.dayAnchorDataStore.edit { prefs ->
             prefs[keyRuleSnapshot] = json.encodeToString(snapshot)
@@ -209,6 +220,12 @@ class LocalStateStore(private val context: Context) {
     suspend fun saveDailyGoalMinutes(minutes: Int) {
         context.dayAnchorDataStore.edit { prefs ->
             prefs[keyDailyGoalMinutes] = minutes.coerceIn(15, 720)
+        }
+    }
+
+    suspend fun saveAppearancePrefs(prefsModel: StudyAppearancePrefs) {
+        context.dayAnchorDataStore.edit { prefs ->
+            prefs[keyAppearancePrefs] = json.encodeToString(prefsModel)
         }
     }
 

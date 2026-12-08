@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.WarningAmber
@@ -66,6 +67,7 @@ fun TodayScreen(
     onStartFocus: () -> Unit,
     onOpenActiveFocus: () -> Unit,
     onOpenProtection: () -> Unit,
+    onOpenThemeAndSound: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val durations = listOf(15, 25, 45, 60)
@@ -89,11 +91,31 @@ fun TodayScreen(
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(
-            text = "Today",
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Today",
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+            AssistChip(
+                onClick = onOpenThemeAndSound,
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Outlined.MusicNote,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                },
+                label = {
+                    val soundLabel = uiState.appearancePrefs.soundId.displayName
+                    Text("${uiState.appearancePrefs.themeId.displayName} · $soundLabel")
+                },
+            )
+        }
 
         // Primary focus launch card
         Card(
