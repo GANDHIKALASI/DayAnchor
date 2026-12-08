@@ -6,7 +6,9 @@ import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import com.dayanchor.app.DayAnchorApp
 import com.dayanchor.app.data.local.BlockEventEntity
+import com.dayanchor.app.data.local.UsageQuotaRepository
 import com.dayanchor.app.domain.policy.AppliedPolicy
+import com.dayanchor.app.domain.policy.FocusSchedule
 import com.dayanchor.app.domain.policy.FocusSessionState
 import com.dayanchor.app.domain.policy.ForegroundContext
 import com.dayanchor.app.domain.policy.PermitOrBlock
@@ -14,6 +16,7 @@ import com.dayanchor.app.domain.policy.PolicyEvaluator
 import com.dayanchor.app.domain.policy.ProtectionRuntime
 import com.dayanchor.app.domain.policy.RuleKind
 import com.dayanchor.app.domain.policy.RuleSnapshot
+import com.dayanchor.app.domain.policy.ScheduleEvaluator
 import com.dayanchor.app.domain.policy.WebsiteDecision
 import com.dayanchor.app.domain.policy.WebsitePolicyConfig
 import com.dayanchor.app.domain.policy.WebsitePolicyEvaluator
@@ -54,6 +57,14 @@ class DayAnchorAccessibilityService : AccessibilityService() {
     @Volatile
     private var websitePolicyConfig: WebsitePolicyConfig = WebsitePolicyConfig()
 
+    @Volatile
+    private var activeSchedules: List<FocusSchedule> = emptyList()
+
+    private lateinit var usageQuotaRepo: UsageQuotaRepository
+    private var lastUsageRefreshMs: Long = 0L
+    @Volatile
+    private var cachedUsageMinutes: Map<String, Int> = emptyMap()
+
     private val lastShieldAtMsByPackage = ConcurrentHashMap<String, Long>()
     private val lastCloseViewerAtMsByPackage = ConcurrentHashMap<String, Long>()
 
@@ -61,6 +72,7 @@ class DayAnchorAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         Log.i(TAG, "onServiceConnected instance=${System.identityHashCode(this)}")
         ProtectionRuntime.onServiceConnected(this)
+        usageQuotaRepo = UsageQuotaRepository(this)
 
         val app = application as DayAnchorApp
         serviceScope.launch {
@@ -69,10 +81,16 @@ class DayAnchorAccessibilityService : AccessibilityService() {
                 app.stateStore.focusSession,
                 app.stateStore.youtubeStudyConfig,
                 app.stateStore.websitePolicyConfig,
-            ) { snapshot, session, ytStudy, webPolicy ->
+                app.stateStore.schedules,
+            ) { snapshot, session, ytStudy, webPolicy, schedules ->
                 youtubeStudyConfig = ytStudy
                 websitePolicyConfig = webPolicy
+                activeSchedules = schedules
                 val focusActive = session.isFocusProtectionActive
+                val scheduleActive = ScheduleEvaluator.findActiveSchedule(
+                    schedules = schedules,
+                    nowEpochMs = System.currentTimeMillis(),
+                ) != null
                 val remaining = if (focusActive && session.plannedDurationSec > 0) {
                     (session.plannedDurationSec - session.elapsedSec).coerceAtLeast(0)
                 } else {
@@ -80,6 +98,7 @@ class DayAnchorAccessibilityService : AccessibilityService() {
                 }
                 snapshot.copy(
                     activeFocusActive = focusActive,
+                    activeScheduleActive = scheduleActive,
                     strictModeActive = session.isStrictLockedNow,
                 ) to remaining
             }.collect { (effectiveSnapshot, remaining) ->
@@ -114,8 +133,18 @@ class DayAnchorAccessibilityService : AccessibilityService() {
             return
         }
 
-        val snapshot = currentSnapshot ?: return
+        val baseSnapshot = currentSnapshot ?: return
         val nowMs = System.currentTimeMillis()
+        val scheduleActiveNow = ScheduleEvaluator.findActiveSchedule(activeSchedules, nowMs) != null
+        val hasQuotaRule = baseSnapshot.rules.any { it.enabled && it.kind == RuleKind.DAILY_LIMIT }
+        if (hasQuotaRule && nowMs - lastUsageRefreshMs > 30_000L && ::usageQuotaRepo.isInitialized) {
+            lastUsageRefreshMs = nowMs
+            cachedUsageMinutes = usageQuotaRepo.getTodayUsageMinutesByPackage(nowMs)
+        }
+        val snapshot = baseSnapshot.copy(
+            activeScheduleActive = scheduleActiveNow,
+            dailyUsageMinutesByPackage = cachedUsageMinutes,
+        )
         val context = buildForegroundContext(packageName, snapshot, nowMs)
 
         when (val decision = evaluator.evaluate(snapshot, context, nowMs)) {

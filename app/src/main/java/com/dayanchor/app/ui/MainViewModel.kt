@@ -16,10 +16,12 @@ import com.dayanchor.app.data.local.FocusHistoryEntity
 import com.dayanchor.app.data.local.InstalledAppInfo
 import com.dayanchor.app.data.local.InstalledAppsRepository
 import com.dayanchor.app.data.local.LocalStateStore
+import com.dayanchor.app.data.local.UsageQuotaRepository
 import com.dayanchor.app.domain.media.FocusSoundId
 import com.dayanchor.app.domain.media.StudyAppearancePrefs
 import com.dayanchor.app.domain.media.StudyThemeId
 import com.dayanchor.app.domain.policy.FocusMode
+import com.dayanchor.app.domain.policy.FocusSchedule
 import com.dayanchor.app.domain.policy.FocusSession
 import com.dayanchor.app.domain.policy.FocusSessionState
 import com.dayanchor.app.domain.policy.FocusTimerEngine
@@ -30,6 +32,7 @@ import com.dayanchor.app.domain.policy.Rule
 import com.dayanchor.app.domain.policy.RuleKind
 import com.dayanchor.app.domain.policy.RuleScope
 import com.dayanchor.app.domain.policy.RuleSnapshot
+import com.dayanchor.app.domain.policy.ScheduleEvaluator
 import com.dayanchor.app.domain.policy.ServiceRuntimeState
 import com.dayanchor.app.domain.policy.WebsitePolicyConfig
 import com.dayanchor.app.domain.policy.YouTubeStudyConfig
@@ -68,6 +71,8 @@ data class DayAnchorUiState(
     val appearancePrefs: StudyAppearancePrefs = StudyAppearancePrefs(),
     val youtubeStudyConfig: YouTubeStudyConfig = YouTubeStudyConfig(),
     val websitePolicyConfig: WebsitePolicyConfig = WebsitePolicyConfig(),
+    val schedules: List<FocusSchedule> = emptyList(),
+    val activeSchedule: FocusSchedule? = null,
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -76,6 +81,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val blockEventDao = app.database.blockEventDao()
     private val focusHistoryDao = app.database.focusHistoryDao()
     private val installedAppsRepo = InstalledAppsRepository(application)
+    private val usageQuotaRepo = UsageQuotaRepository(application)
     private val audioEngine = FocusAudioEngine(application)
 
     private val selectedMode = MutableStateFlow(FocusMode.COUNTDOWN)
@@ -103,8 +109,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val studyAndWebFlow = combine(
         store.youtubeStudyConfig,
         store.websitePolicyConfig,
-    ) { ytStudy, webPolicy ->
-        ytStudy to webPolicy
+        store.schedules,
+    ) { ytStudy, webPolicy, schedules ->
+        Triple(ytStudy, webPolicy, schedules)
     }
 
     private val progressDataFlow = combine(
@@ -123,8 +130,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val history = values[3] as List<FocusHistoryEntity>
         val appearance = values[4] as StudyAppearancePrefs
         @Suppress("UNCHECKED_CAST")
-        val studyAndWeb = values[5] as Pair<YouTubeStudyConfig, WebsitePolicyConfig>
-        ProgressData(subjects, goalMin, todaySec, history, appearance, studyAndWeb.first, studyAndWeb.second)
+        val studyWebSched = values[5] as Triple<YouTubeStudyConfig, WebsitePolicyConfig, List<FocusSchedule>>
+        ProgressData(
+            subjects = subjects,
+            dailyGoalMinutes = goalMin,
+            todayFocusedSeconds = todaySec,
+            history = history,
+            appearancePrefs = appearance,
+            youtubeStudyConfig = studyWebSched.first,
+            websitePolicyConfig = studyWebSched.second,
+            schedules = studyWebSched.third,
+        )
     }
 
     val uiState: StateFlow<DayAnchorUiState> = combine(
@@ -148,9 +164,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         @Suppress("UNCHECKED_CAST")
         val apps = values[7] as List<InstalledAppInfo>
 
+        val nowMs = System.currentTimeMillis()
+        val activeSched = ScheduleEvaluator.findActiveSchedule(progress.schedules, nowMs)
+        val usageByPkg = if (perms.second) {
+            usageQuotaRepo.getTodayUsageMinutesByPackage(nowMs)
+        } else {
+            emptyMap()
+        }
         val effectiveSnapshot = rawSnapshot.copy(
             activeFocusActive = session.isFocusProtectionActive,
+            activeScheduleActive = activeSched != null,
             strictModeActive = session.isStrictLockedNow,
+            dailyUsageMinutesByPackage = usageByPkg,
         )
         val health = computeProtectionHealth(
             accessibilityEnabled = perms.first,
@@ -177,6 +202,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             appearancePrefs = progress.appearancePrefs,
             youtubeStudyConfig = progress.youtubeStudyConfig,
             websitePolicyConfig = progress.websitePolicyConfig,
+            schedules = progress.schedules,
+            activeSchedule = activeSched,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -342,6 +369,64 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             store.saveWebsitePolicyConfig(current.copy(allowedStudyDomains = current.allowedStudyDomains - domain))
         }
+    }
+
+    fun addDailyLimitRule(appInfo: InstalledAppInfo, limitMinutes: Int) {
+        if (uiState.value.session.isStrictLockedNow) return
+        val current = uiState.value.ruleSnapshot
+        val existing = current.rules.firstOrNull {
+            it.packageName == appInfo.packageName && it.kind == RuleKind.DAILY_LIMIT
+        }
+        val updatedRules = if (existing != null) {
+            current.rules.map {
+                if (it.id == existing.id) it.copy(enabled = true, dailyLimitMinutes = limitMinutes) else it
+            }
+        } else {
+            current.rules + Rule(
+                id = "limit_${appInfo.packageName}",
+                packageName = appInfo.packageName,
+                appLabel = appInfo.label,
+                kind = RuleKind.DAILY_LIMIT,
+                scope = RuleScope.ALWAYS_ON,
+                enabled = true,
+                dailyLimitMinutes = limitMinutes,
+            )
+        }
+        saveUpdatedSnapshot(current, updatedRules)
+    }
+
+    fun addSchedule(schedule: FocusSchedule) {
+        val current = uiState.value.schedules
+        viewModelScope.launch {
+            store.saveSchedules(current + schedule)
+        }
+    }
+
+    fun toggleSchedule(scheduleId: String) {
+        val updated = uiState.value.schedules.map {
+            if (it.id == scheduleId) it.copy(enabled = !it.enabled) else it
+        }
+        viewModelScope.launch { store.saveSchedules(updated) }
+    }
+
+    fun snoozeSchedule(scheduleId: String, minutes: Int = 15) {
+        val untilMs = System.currentTimeMillis() + minutes * 60_000L
+        val updated = uiState.value.schedules.map {
+            if (it.id == scheduleId) it.copy(snoozedUntilEpochMs = untilMs) else it
+        }
+        viewModelScope.launch { store.saveSchedules(updated) }
+    }
+
+    fun clearSnooze(scheduleId: String) {
+        val updated = uiState.value.schedules.map {
+            if (it.id == scheduleId) it.copy(snoozedUntilEpochMs = null) else it
+        }
+        viewModelScope.launch { store.saveSchedules(updated) }
+    }
+
+    fun removeSchedule(scheduleId: String) {
+        val updated = uiState.value.schedules.filterNot { it.id == scheduleId }
+        viewModelScope.launch { store.saveSchedules(updated) }
     }
 
     fun addCustomSubject(rawName: String) {
@@ -616,5 +701,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val appearancePrefs: StudyAppearancePrefs,
         val youtubeStudyConfig: YouTubeStudyConfig,
         val websitePolicyConfig: WebsitePolicyConfig,
+        val schedules: List<FocusSchedule>,
     )
 }
