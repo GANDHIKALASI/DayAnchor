@@ -1,6 +1,9 @@
 package com.dayanchor.app
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -9,6 +12,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
@@ -32,6 +36,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.dayanchor.app.ui.MainViewModel
 import com.dayanchor.app.ui.screens.ActiveFocusScreen
+import com.dayanchor.app.ui.screens.OnboardingScreen
 import com.dayanchor.app.ui.screens.PlanScreen
 import com.dayanchor.app.ui.screens.ProgressScreen
 import com.dayanchor.app.ui.screens.ProtectionScreen
@@ -108,6 +113,21 @@ private fun DayAnchorRoot(
         if (uri != null) viewModel.importBackupFromUri(uri)
     }
 
+    val notificationPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { _ -> }
+
+    val context = androidx.compose.ui.platform.LocalContext.current
+
+    if (!uiState.onboardingProfile.completed) {
+        OnboardingScreen(
+            initialProfile = uiState.onboardingProfile,
+            onComplete = viewModel::completeOnboarding,
+            onSkipExamFree = viewModel::skipOnboardingExamFree,
+        )
+        return
+    }
+
     Scaffold(
         bottomBar = {
             if (currentRoute != ROUTE_ACTIVE_FOCUS) {
@@ -145,6 +165,14 @@ private fun DayAnchorRoot(
                     onUpdatePomodoroConfig = viewModel::updatePomodoroConfig,
                     onToggleStrictMode = viewModel::setStrictModeSelected,
                     onStartFocus = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.POST_NOTIFICATIONS,
+                            ) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            notificationPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
                         viewModel.startFocusSession()
                         navController.navigate(ROUTE_ACTIVE_FOCUS)
                     },
@@ -234,6 +262,7 @@ private fun DayAnchorRoot(
             onLeaveGroup = viewModel::leaveGroup,
             onClearFocusHistory = viewModel::clearFocusHistory,
             onClearBlockHistory = viewModel::clearBlockHistory,
+            onReopenOnboarding = viewModel::reopenOnboarding,
             onDismiss = { showSettingsSheet = false },
         )
     }
