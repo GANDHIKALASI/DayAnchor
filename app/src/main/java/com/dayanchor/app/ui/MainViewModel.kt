@@ -1,18 +1,28 @@
 package com.dayanchor.app.ui
 
+import android.app.AppOpsManager
 import android.app.Application
 import android.content.ComponentName
+import android.content.Context
+import android.os.Process
 import android.provider.Settings
 import android.text.TextUtils
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.dayanchor.app.DayAnchorApp
+import com.dayanchor.app.data.local.InstalledAppInfo
+import com.dayanchor.app.data.local.InstalledAppsRepository
 import com.dayanchor.app.domain.policy.FocusMode
 import com.dayanchor.app.domain.policy.FocusSession
 import com.dayanchor.app.domain.policy.FocusSessionState
 import com.dayanchor.app.domain.policy.ProtectionHealth
-import com.dayanchor.app.domain.policy.ProtectionStatus
+import com.dayanchor.app.domain.policy.ProtectionRuntime
+import com.dayanchor.app.domain.policy.Rule
+import com.dayanchor.app.domain.policy.RuleKind
+import com.dayanchor.app.domain.policy.RuleScope
 import com.dayanchor.app.domain.policy.RuleSnapshot
+import com.dayanchor.app.domain.policy.computeProtectionHealth
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,40 +50,61 @@ data class DayAnchorUiState(
     val recentBlockCount: Int = 0,
     val selectedDurationMinutes: Int = 25,
     val selectedSubject: String = "General Study",
+    val installedApps: List<InstalledAppInfo> = emptyList(),
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as DayAnchorApp
     private val store = app.stateStore
     private val blockEventDao = app.database.blockEventDao()
+    private val installedAppsRepo = InstalledAppsRepository(application)
 
     private val selectedDurationMinutes = MutableStateFlow(25)
     private val selectedSubject = MutableStateFlow("General Study")
-    private val healthState = MutableStateFlow(ProtectionHealth())
+    private val permissionFlags = MutableStateFlow(false to false) // accessibility to usageAccess
+    private val installedApps = MutableStateFlow<List<InstalledAppInfo>>(emptyList())
 
     private var tickerJob: Job? = null
 
     val uiState: StateFlow<DayAnchorUiState> = combine(
         store.focusSession,
         store.ruleSnapshot,
-        healthState,
+        ProtectionRuntime.state,
+        permissionFlags,
         blockEventDao.observeCount(),
         selectedDurationMinutes,
         selectedSubject,
+        installedApps,
     ) { values ->
         val session = values[0] as FocusSession
-        val snapshot = values[1] as RuleSnapshot
-        val health = values[2] as ProtectionHealth
-        val count = values[3] as Int
-        val durationMin = values[4] as Int
-        val subject = values[5] as String
+        val rawSnapshot = values[1] as RuleSnapshot
+        val runtime = values[2] as com.dayanchor.app.domain.policy.ServiceRuntimeState
+        @Suppress("UNCHECKED_CAST")
+        val perms = values[3] as Pair<Boolean, Boolean>
+        val count = values[4] as Int
+        val durationMin = values[5] as Int
+        val subject = values[6] as String
+        @Suppress("UNCHECKED_CAST")
+        val apps = values[7] as List<InstalledAppInfo>
+
+        val effectiveSnapshot = rawSnapshot.copy(
+            activeFocusActive = session.state == FocusSessionState.RUNNING,
+        )
+        val health = computeProtectionHealth(
+            accessibilityEnabled = perms.first,
+            usageAccessEnabled = perms.second,
+            runtimeState = runtime,
+            snapshot = effectiveSnapshot,
+        )
+
         DayAnchorUiState(
             session = session,
-            ruleSnapshot = snapshot,
-            protectionHealth = health.copy(desiredRevision = snapshot.revision),
+            ruleSnapshot = effectiveSnapshot,
+            protectionHealth = health,
             recentBlockCount = count,
             selectedDurationMinutes = durationMin,
             selectedSubject = subject,
+            installedApps = apps,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -83,24 +114,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         refreshProtectionHealth()
+        loadInstalledApps()
     }
 
     fun refreshProtectionHealth() {
-        val accessibilityEnabled = isAccessibilityServiceEnabled()
-        val anyRuleEnabled = uiState.value.ruleSnapshot.rules.any { it.enabled }
-        // Until DA-03 binds the AccessibilityService, serviceConnected remains false so the UI
-        // never falsely claims active enforcement.
-        val status = when {
-            !accessibilityEnabled -> ProtectionStatus.NEEDS_PERMISSION
-            !anyRuleEnabled -> ProtectionStatus.INACTIVE
-            else -> ProtectionStatus.UNSUPPORTED
+        permissionFlags.value = isAccessibilityServiceEnabled() to isUsageAccessEnabled()
+    }
+
+    fun loadInstalledApps() {
+        viewModelScope.launch {
+            installedApps.value = installedAppsRepo.getLaunchableApps()
         }
-        healthState.value = healthState.value.copy(
-            accessibilityEnabled = accessibilityEnabled,
-            serviceConnected = false,
-            appliedRevision = 0L,
-            status = status,
-        )
     }
 
     fun selectDuration(minutes: Int) {
@@ -176,6 +200,61 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val updatedRules = current.rules.map { rule ->
             if (rule.id == ruleId) rule.copy(enabled = !rule.enabled) else rule
         }
+        saveUpdatedSnapshot(current, updatedRules)
+    }
+
+    fun cycleRuleScope(ruleId: String) {
+        val current = uiState.value.ruleSnapshot
+        val updatedRules = current.rules.map { rule ->
+            if (rule.id == ruleId) {
+                val nextScope = when (rule.scope) {
+                    RuleScope.ALWAYS_ON -> RuleScope.TIMED_FOCUS
+                    RuleScope.TIMED_FOCUS -> RuleScope.SCHEDULED
+                    RuleScope.SCHEDULED -> RuleScope.ALWAYS_ON
+                }
+                rule.copy(scope = nextScope)
+            } else {
+                rule
+            }
+        }
+        saveUpdatedSnapshot(current, updatedRules)
+    }
+
+    fun addWholeAppRule(appInfo: InstalledAppInfo, scope: RuleScope) {
+        val current = uiState.value.ruleSnapshot
+        val existing = current.rules.firstOrNull {
+            it.packageName == appInfo.packageName && it.kind == RuleKind.WHOLE_APP
+        }
+        val updatedRules = if (existing != null) {
+            current.rules.map {
+                if (it.id == existing.id) it.copy(enabled = true, scope = scope) else it
+            }
+        } else {
+            current.rules + Rule(
+                id = "whole_${appInfo.packageName}",
+                packageName = appInfo.packageName,
+                appLabel = appInfo.label,
+                kind = RuleKind.WHOLE_APP,
+                scope = scope,
+                enabled = true,
+            )
+        }
+        saveUpdatedSnapshot(current, updatedRules)
+    }
+
+    fun removeRule(ruleId: String) {
+        val current = uiState.value.ruleSnapshot
+        val updatedRules = current.rules.filterNot { it.id == ruleId }
+        saveUpdatedSnapshot(current, updatedRules)
+    }
+
+    fun clearBlockHistory() {
+        viewModelScope.launch(Dispatchers.IO) {
+            blockEventDao.clearAll()
+        }
+    }
+
+    private fun saveUpdatedSnapshot(current: RuleSnapshot, updatedRules: List<Rule>) {
         val updated = current.copy(
             revision = current.revision + 1L,
             updatedAtEpochMs = System.currentTimeMillis(),
@@ -227,5 +306,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         return false
     }
-}
 
+    private fun isUsageAccessEnabled(): Boolean {
+        val context = getApplication<Application>()
+        val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager
+            ?: return false
+        val mode = appOps.unsafeCheckOpNoThrow(
+            AppOpsManager.OPSTR_GET_USAGE_STATS,
+            Process.myUid(),
+            context.packageName,
+        )
+        return mode == AppOpsManager.MODE_ALLOWED
+    }
+}

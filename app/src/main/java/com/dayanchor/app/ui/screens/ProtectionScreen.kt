@@ -1,40 +1,77 @@
 package com.dayanchor.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.dayanchor.app.data.local.InstalledAppInfo
 import com.dayanchor.app.domain.policy.Rule
 import com.dayanchor.app.domain.policy.RuleKind
+import com.dayanchor.app.domain.policy.RuleScope
 import com.dayanchor.app.ui.DayAnchorUiState
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ProtectionScreen(
     uiState: DayAnchorUiState,
     onToggleRule: (String) -> Unit,
+    onCycleScope: (String) -> Unit,
+    onAddWholeAppRule: (InstalledAppInfo, RuleScope) -> Unit,
+    onRemoveRule: (String) -> Unit,
+    onClearBlockHistory: () -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
+    onOpenUsageAccessSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val selectiveRules = uiState.ruleSnapshot.rules.filter { it.kind == RuleKind.SELECTIVE_VIEWER }
     val wholeAppRules = uiState.ruleSnapshot.rules.filter { it.kind == RuleKind.WHOLE_APP }
+
+    var showAppPicker by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -48,7 +85,7 @@ fun ProtectionScreen(
             style = MaterialTheme.typography.headlineMedium,
         )
 
-        // Live OS health & permission recovery card
+        // Live OS health & permission recovery card (B12, S04)
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
@@ -69,15 +106,27 @@ fun ProtectionScreen(
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Text(
+                    text = "Usage access permission: " +
+                        if (uiState.protectionHealth.usageAccessEnabled) "Granted" else "Not granted (optional for B01)",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
                     text = "Service binding: " +
                         if (uiState.protectionHealth.serviceConnected) {
-                            "Connected (rev ${uiState.protectionHealth.appliedRevision}/${uiState.protectionHealth.desiredRevision})"
+                            "Connected · rule rev ${uiState.protectionHealth.appliedRevision}/${uiState.protectionHealth.desiredRevision}"
                         } else {
-                            "Not connected yet (pending DA-03 service)"
+                            "Not connected"
                         },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Text(
+                    text = "Recorded shield events: ${uiState.recentBlockCount}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
                 if (!uiState.protectionHealth.accessibilityEnabled) {
                     Button(
                         onClick = onOpenAccessibilitySettings,
@@ -85,6 +134,28 @@ fun ProtectionScreen(
                         shape = RoundedCornerShape(12.dp),
                     ) {
                         Text("Open Accessibility settings")
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (!uiState.protectionHealth.usageAccessEnabled) {
+                        OutlinedButton(
+                            onClick = onOpenUsageAccessSettings,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                        ) {
+                            Text("Usage access")
+                        }
+                    }
+                    if (uiState.recentBlockCount > 0) {
+                        TextButton(
+                            onClick = onClearBlockHistory,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Clear local history")
+                        }
                     }
                 }
             }
@@ -96,7 +167,7 @@ fun ProtectionScreen(
             style = MaterialTheme.typography.titleLarge,
         )
         Text(
-            text = "Closes short-video viewers while keeping useful parts of the app available.",
+            text = "Closes short-video viewers while keeping useful parts of the app available. Viewer adapters arrive in DA-04/DA-05.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -109,15 +180,32 @@ fun ProtectionScreen(
                     else -> "Ordinary navigation stays usable."
                 },
                 serviceConnected = uiState.protectionHealth.serviceConnected,
+                removable = false,
                 onToggle = { onToggleRule(rule.id) },
+                onCycleScope = { onCycleScope(rule.id) },
+                onRemove = {},
             )
         }
 
-        // Whole-app blocking section (kept visibly separate)
-        Text(
-            text = "Block entire apps",
-            style = MaterialTheme.typography.titleLarge,
-        )
+        // Whole-app blocking section (B01, B05)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = "Block entire apps",
+                style = MaterialTheme.typography.titleLarge,
+            )
+            OutlinedButton(
+                onClick = { showAppPicker = true },
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Icon(Icons.Outlined.Add, contentDescription = null)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Add app")
+            }
+        }
         if (wholeAppRules.isEmpty()) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -126,7 +214,7 @@ fun ProtectionScreen(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             ) {
                 Text(
-                    text = "No whole-app blocks configured. Installed-app picker arrives in DA-03.",
+                    text = "No whole-app blocks configured. Tap Add app to choose an installed app.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(16.dp),
@@ -136,10 +224,89 @@ fun ProtectionScreen(
             wholeAppRules.forEach { rule ->
                 RuleCard(
                     rule = rule,
-                    usableHint = "Blocks the entire app when ${rule.scope.name.lowercase().replace('_', ' ')}.",
+                    usableHint = "Shows DayAnchor shield when ${scopeLabel(rule.scope).lowercase()}.",
                     serviceConnected = uiState.protectionHealth.serviceConnected,
+                    removable = true,
                     onToggle = { onToggleRule(rule.id) },
+                    onCycleScope = { onCycleScope(rule.id) },
+                    onRemove = { onRemoveRule(rule.id) },
                 )
+            }
+        }
+    }
+
+    if (showAppPicker) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        var query by remember { mutableStateOf("") }
+        var selectedScope by remember { mutableStateOf(RuleScope.TIMED_FOCUS) }
+
+        val filteredApps = remember(uiState.installedApps, query) {
+            val q = query.trim().lowercase()
+            if (q.isEmpty()) uiState.installedApps
+            else uiState.installedApps.filter {
+                it.label.lowercase().contains(q) || it.packageName.lowercase().contains(q)
+            }
+        }
+
+        ModalBottomSheet(
+            onDismissRequest = { showAppPicker = false },
+            sheetState = sheetState,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = "Choose an app to block",
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    RuleScope.entries.forEach { scope ->
+                        FilterChip(
+                            selected = selectedScope == scope,
+                            onClick = { selectedScope = scope },
+                            label = { Text(scopeLabel(scope)) },
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                    placeholder = { Text("Search installed apps") },
+                )
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(320.dp),
+                ) {
+                    items(filteredApps, key = { it.packageName }) { appInfo ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onAddWholeAppRule(appInfo, selectedScope)
+                                    showAppPicker = false
+                                }
+                                .padding(vertical = 12.dp),
+                        ) {
+                            Text(text = appInfo.label, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                text = appInfo.packageName,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        HorizontalDivider()
+                    }
+                }
             }
         }
     }
@@ -150,7 +317,10 @@ private fun RuleCard(
     rule: Rule,
     usableHint: String,
     serviceConnected: Boolean,
+    removable: Boolean,
     onToggle: () -> Unit,
+    onCycleScope: () -> Unit,
+    onRemove: () -> Unit,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -167,7 +337,7 @@ private fun RuleCard(
         ) {
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(text = rule.appLabel, style = MaterialTheme.typography.titleMedium)
                 Text(
@@ -175,16 +345,33 @@ private fun RuleCard(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                val stateNote = when {
-                    !rule.enabled -> "Preference: Off"
-                    serviceConnected -> "Enforced (${rule.scope.name.lowercase().replace('_', ' ')})"
-                    else -> "Saved preference · awaiting active service"
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    AssistChip(
+                        onClick = onCycleScope,
+                        label = { Text(scopeLabel(rule.scope)) },
+                    )
+                    val stateNote = when {
+                        !rule.enabled -> "Off"
+                        serviceConnected -> "Synced"
+                        else -> "Saved · service off"
+                    }
+                    Text(
+                        text = stateNote,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
                 }
-                Text(
-                    text = stateNote,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
+            }
+            if (removable) {
+                IconButton(onClick = onRemove) {
+                    Icon(
+                        imageVector = Icons.Outlined.DeleteOutline,
+                        contentDescription = "Remove ${rule.appLabel} rule",
+                    )
+                }
             }
             Switch(
                 checked = rule.enabled,
@@ -197,3 +384,8 @@ private fun RuleCard(
     }
 }
 
+private fun scopeLabel(scope: RuleScope): String = when (scope) {
+    RuleScope.ALWAYS_ON -> "Always on"
+    RuleScope.TIMED_FOCUS -> "Focus only"
+    RuleScope.SCHEDULED -> "Scheduled"
+}

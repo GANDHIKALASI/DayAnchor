@@ -61,6 +61,9 @@ class MainActivity : ComponentActivity() {
                     onOpenAccessibilitySettings = {
                         startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                     },
+                    onOpenUsageAccessSettings = {
+                        startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                    },
                 )
             }
         }
@@ -76,6 +79,7 @@ class MainActivity : ComponentActivity() {
 private fun DayAnchorRoot(
     viewModel: MainViewModel,
     onOpenAccessibilitySettings: () -> Unit,
+    onOpenUsageAccessSettings: () -> Unit,
 ) {
     val navController = rememberNavController()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -138,7 +142,12 @@ private fun DayAnchorRoot(
                 ProtectionScreen(
                     uiState = uiState,
                     onToggleRule = viewModel::toggleRule,
+                    onCycleScope = viewModel::cycleRuleScope,
+                    onAddWholeAppRule = viewModel::addWholeAppRule,
+                    onRemoveRule = viewModel::removeRule,
+                    onClearBlockHistory = viewModel::clearBlockHistory,
                     onOpenAccessibilitySettings = onOpenAccessibilitySettings,
+                    onOpenUsageAccessSettings = onOpenUsageAccessSettings,
                 )
             }
             composable(TopDestination.PLAN.route) {

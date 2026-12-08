@@ -51,6 +51,9 @@ interface BlockEventDao {
 
     @Query("SELECT COUNT(*) FROM block_events")
     fun observeCount(): Flow<Int>
+
+    @Query("DELETE FROM block_events")
+    suspend fun clearAll()
 }
 
 @Database(
