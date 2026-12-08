@@ -8,7 +8,7 @@ DayAnchor is an Android focus app in development. Its first goal is selective pr
 
 ## Development status
 
-DayAnchor is in active development on Android (minimum Android 8.0 / API 26, target API 35). Core selective Reels/Shorts protection (`DA-04`, `DA-05`), whole-app blocking (`DA-03`), and the initial Material 3 study UI (`DA-02`) are implemented and tested on Xiaomi `24066PC95I` (Android 16, Instagram `457.0.0.55.73`, YouTube `21.47.483`). See [DAYANCHOR_PROGRESS.md](DAYANCHOR_PROGRESS.md) for the full 39-item feature inventory and verification status.
+DayAnchor is in active development on Android (minimum Android 8.0 / API 26, target API 35). The latest preview build is **`v0.3.0-preview.1`** ([Releases](https://github.com/GANDHIKALASI/DayAnchor/releases)). Selective Reels/Shorts protection (`DA-04`, `DA-05`), whole-app blocking (`DA-03`), Pomodoro/Strict Mode (`DA-06`, `DA-07`), Themes & Focus Audio (`DA-11`), Insights (`DA-08`), and Backup/Groups (`DA-12`, `DA-13`) are implemented, with selective Reels/Shorts & whole-app blocking tested on Xiaomi `24066PC95I` (Android 16, Instagram `457.0.0.55.73`, YouTube `21.47.483`). See [DAYANCHOR_PROGRESS.md](DAYANCHOR_PROGRESS.md) for the full 39-item feature inventory and verification status.
 
 | Area | Status |
 |---|---|

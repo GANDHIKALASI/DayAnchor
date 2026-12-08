@@ -13,9 +13,9 @@ Updated 6 December 2026. Keep this file at the repository root and update it whe
 | Prior evidence | Old APK signature verified. REA identified the compiled blocking methods, and rule-level and dashboard smoke checks passed. These checks establish packaging and isolated behavior only. |
 | Important evidence gap | No reproducible Instagram or YouTube handset run from the prior workspace. Exact failure reproduction, Android version, social app versions, timestamps and logs remain to collect. |
 | Prototype disposition | Archive as historical reference. A fresh UI direction and working protection path are required. |
-| Current owner and branch | `feat/da-11-widget-nudges-stamps` (from `feat/da-06-07-onboarding-notifications` @ `c24bc52`) |
+| Current owner and branch | `main` (tagged `v0.3.0-preview.1`, merged from `feat/da-11-widget-nudges-stamps`) |
 | Device and tool availability | Xiaomi POCO `24066PC95I` (`breeze_p_in`, Android 16) connected via ADB (`4ba7d4e0`). Instagram `457.0.0.55.73`, YouTube `21.47.483`. |
-| Immediate next action | Complete `A01`/`A02` (Instagram DM Reel link) and `A08`/`A10` on `24066PC95I`, then build `DA-06` (Pomodoro `F03`), `DA-07` (Strict Mode `B07`), `DA-11` (Themes & Focus Audio `I06`/`I07`), `DA-10` (YouTube Study Mode `B09` & Website Blocking `B10`/`B11`), and `DA-13` (Focus Groups `S01`/`S02`). |
+| Immediate next action | Publish pre-release `v0.3.0-preview.1` on GitHub Releases (staged APK + `.sha256`), then proceed to `DA-09` (Facebook/Snapchat `B04`, `B08`, `B13`) and remaining `A01`/`A02` DM Reel checks. |
 
 ## Work queue
 
