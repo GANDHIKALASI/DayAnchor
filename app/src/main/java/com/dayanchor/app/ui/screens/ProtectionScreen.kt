@@ -210,6 +210,8 @@ fun ProtectionScreen(
                 usableHint = when (rule.packageName) {
                     "com.instagram.android" -> "DMs, conversation composer, feed & search stay usable."
                     "com.google.android.youtube" -> "Search, playlists & normal lectures stay usable."
+                    "com.facebook.katana" -> "Experimental: full-screen Reels only; feed & search stay usable. Pending device verification."
+                    "com.snapchat.android" -> "Experimental: full-screen Spotlight only; chat & camera stay usable. Pending device verification."
                     else -> "Ordinary navigation stays usable."
                 },
                 serviceConnected = uiState.protectionHealth.serviceConnected,

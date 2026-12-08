@@ -205,6 +205,116 @@ class YouTubeViewerAdapter : AccessibilityViewerDetector {
 }
 
 /**
+ * DA-09 (B04): Facebook Reels full-screen viewer adapter.
+ * Experimental: pending real-device verification on a handset with com.facebook.katana installed.
+ */
+class FacebookReelsAdapter : AccessibilityViewerDetector {
+    override val packageName: String = PACKAGE_NAME
+    override val adapterVersion: String = "0.1.0-experimental"
+    override val supportedSurfaces: List<String> = listOf("Full-screen Reels viewer (experimental)")
+    override val targetViewIds: Set<String> = REELS_PLAYER_IDS + SAFE_NAVIGATION_IDS
+
+    override fun supportsVersion(appVersionName: String?): Boolean = false
+
+    override fun detect(
+        nodes: List<UiNodeSnapshot>,
+        screenWidth: Int,
+        screenHeight: Int,
+        appVersionName: String?,
+        nowMs: Long,
+    ): ForegroundContext? {
+        val inSafeSurface = nodes.any { node ->
+            node.isVisibleToUser && node.viewId in SAFE_NAVIGATION_IDS
+        }
+        if (inSafeSurface) return null
+
+        val reelsOnScreen = nodes.any { node ->
+            node.viewId in REELS_PLAYER_IDS &&
+                node.isSubstantiallyOnScreen(screenWidth, screenHeight)
+        }
+        if (!reelsOnScreen) return null
+
+        return ForegroundContext(
+            packageName = PACKAGE_NAME,
+            appVersionName = appVersionName,
+            viewerId = "facebook_reels_viewer",
+            confidence = 0.88f,
+            isVisibleInForeground = true,
+            eventTimestampMs = nowMs,
+        )
+    }
+
+    companion object {
+        const val PACKAGE_NAME = "com.facebook.katana"
+
+        val SAFE_NAVIGATION_IDS = setOf(
+            "com.facebook.katana:id/composer_status_text",
+            "com.facebook.katana:id/search_edit_text",
+        )
+
+        val REELS_PLAYER_IDS = setOf(
+            "com.facebook.katana:id/fb_reels_viewer_container",
+            "com.facebook.katana:id/reels_viewer_root",
+        )
+    }
+}
+
+/**
+ * DA-09 (B04): Snapchat Spotlight full-screen viewer adapter.
+ * Experimental: pending real-device verification on a handset with com.snapchat.android installed.
+ */
+class SnapchatSpotlightAdapter : AccessibilityViewerDetector {
+    override val packageName: String = PACKAGE_NAME
+    override val adapterVersion: String = "0.1.0-experimental"
+    override val supportedSurfaces: List<String> = listOf("Full-screen Spotlight viewer (experimental)")
+    override val targetViewIds: Set<String> = SPOTLIGHT_PLAYER_IDS + SAFE_CHAT_IDS
+
+    override fun supportsVersion(appVersionName: String?): Boolean = false
+
+    override fun detect(
+        nodes: List<UiNodeSnapshot>,
+        screenWidth: Int,
+        screenHeight: Int,
+        appVersionName: String?,
+        nowMs: Long,
+    ): ForegroundContext? {
+        val inSafeChatOrCamera = nodes.any { node ->
+            node.isVisibleToUser && node.viewId in SAFE_CHAT_IDS
+        }
+        if (inSafeChatOrCamera) return null
+
+        val spotlightOnScreen = nodes.any { node ->
+            node.viewId in SPOTLIGHT_PLAYER_IDS &&
+                node.isSubstantiallyOnScreen(screenWidth, screenHeight)
+        }
+        if (!spotlightOnScreen) return null
+
+        return ForegroundContext(
+            packageName = PACKAGE_NAME,
+            appVersionName = appVersionName,
+            viewerId = "snapchat_spotlight_viewer",
+            confidence = 0.88f,
+            isVisibleInForeground = true,
+            eventTimestampMs = nowMs,
+        )
+    }
+
+    companion object {
+        const val PACKAGE_NAME = "com.snapchat.android"
+
+        val SAFE_CHAT_IDS = setOf(
+            "com.snapchat.android:id/chat_input_text_field",
+            "com.snapchat.android:id/camera_capture_button",
+        )
+
+        val SPOTLIGHT_PLAYER_IDS = setOf(
+            "com.snapchat.android:id/spotlight_feed_container",
+            "com.snapchat.android:id/spotlight_player_container",
+        )
+    }
+}
+
+/**
  * Queries only the adapter's known view IDs directly via AccessibilityNodeInfo.findAccessibilityNodeInfosByViewId,
  * avoiding traversal depth/count cutoffs on deep Instagram or YouTube view hierarchies.
  */
