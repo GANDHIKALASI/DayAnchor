@@ -11,10 +11,14 @@ import android.text.TextUtils
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.dayanchor.app.DayAnchorApp
+import com.dayanchor.app.audio.FocusAudioEngine
 import com.dayanchor.app.data.local.FocusHistoryEntity
 import com.dayanchor.app.data.local.InstalledAppInfo
 import com.dayanchor.app.data.local.InstalledAppsRepository
 import com.dayanchor.app.data.local.LocalStateStore
+import com.dayanchor.app.domain.media.FocusSoundId
+import com.dayanchor.app.domain.media.StudyAppearancePrefs
+import com.dayanchor.app.domain.media.StudyThemeId
 import com.dayanchor.app.domain.policy.FocusMode
 import com.dayanchor.app.domain.policy.FocusSession
 import com.dayanchor.app.domain.policy.FocusSessionState
@@ -59,6 +63,7 @@ data class DayAnchorUiState(
     val todayFocusedSeconds: Int = 0,
     val focusHistory: List<FocusHistoryEntity> = emptyList(),
     val installedApps: List<InstalledAppInfo> = emptyList(),
+    val appearancePrefs: StudyAppearancePrefs = StudyAppearancePrefs(),
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -67,6 +72,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val blockEventDao = app.database.blockEventDao()
     private val focusHistoryDao = app.database.focusHistoryDao()
     private val installedAppsRepo = InstalledAppsRepository(application)
+    private val audioEngine = FocusAudioEngine(application)
 
     private val selectedMode = MutableStateFlow(FocusMode.COUNTDOWN)
     private val selectedDurationMinutes = MutableStateFlow(25)
@@ -95,8 +101,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         store.dailyGoalMinutes,
         focusHistoryDao.observeTotalSecondsForDate(todayKey),
         focusHistoryDao.observeRecent(20),
-    ) { subjects, goalMin, todaySec, history ->
-        ProgressData(subjects, goalMin, todaySec, history)
+        store.appearancePrefs,
+    ) { subjects, goalMin, todaySec, history, appearance ->
+        ProgressData(subjects, goalMin, todaySec, history, appearance)
     }
 
     val uiState: StateFlow<DayAnchorUiState> = combine(
@@ -146,6 +153,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             todayFocusedSeconds = progress.todayFocusedSeconds,
             focusHistory = progress.history,
             installedApps = apps,
+            appearancePrefs = progress.appearancePrefs,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -156,6 +164,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     init {
         refreshProtectionHealth()
         loadInstalledApps()
+        viewModelScope.launch {
+            combine(store.focusSession, store.appearancePrefs) { session, prefs ->
+                session to prefs
+            }.collect { (session, prefs) ->
+                audioEngine.updatePlayback(
+                    soundId = prefs.soundId,
+                    volume = prefs.soundVolume,
+                    muted = prefs.soundMuted,
+                    shouldPlay = session.state == FocusSessionState.RUNNING,
+                )
+            }
+        }
+    }
+
+    override fun onCleared() {
+        audioEngine.release()
+        super.onCleared()
     }
 
     fun refreshProtectionHealth() {
@@ -187,6 +212,34 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun updatePomodoroConfig(config: PomodoroConfig) {
         viewModelScope.launch {
             store.savePomodoroConfig(config)
+        }
+    }
+
+    fun selectTheme(themeId: StudyThemeId) {
+        val current = uiState.value.appearancePrefs
+        viewModelScope.launch {
+            store.saveAppearancePrefs(current.copy(themeId = themeId))
+        }
+    }
+
+    fun selectSound(soundId: FocusSoundId) {
+        val current = uiState.value.appearancePrefs
+        viewModelScope.launch {
+            store.saveAppearancePrefs(current.copy(soundId = soundId, soundMuted = false))
+        }
+    }
+
+    fun setSoundVolume(volume: Float) {
+        val current = uiState.value.appearancePrefs
+        viewModelScope.launch {
+            store.saveAppearancePrefs(current.copy(soundVolume = volume.coerceIn(0f, 1f), soundMuted = false))
+        }
+    }
+
+    fun toggleSoundMute() {
+        val current = uiState.value.appearancePrefs
+        viewModelScope.launch {
+            store.saveAppearancePrefs(current.copy(soundMuted = !current.soundMuted))
         }
     }
 
@@ -459,5 +512,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val dailyGoalMinutes: Int,
         val todayFocusedSeconds: Int,
         val history: List<FocusHistoryEntity>,
+        val appearancePrefs: StudyAppearancePrefs,
     )
 }

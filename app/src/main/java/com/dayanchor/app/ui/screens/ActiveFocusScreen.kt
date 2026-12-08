@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -46,6 +47,7 @@ fun ActiveFocusScreen(
     onFinish: () -> Unit,
     onCancel: () -> Unit,
     onEmergencyExit: () -> Unit,
+    onOpenThemeAndSound: () -> Unit,
     onDoneBackToToday: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -155,6 +157,24 @@ fun ActiveFocusScreen(
                                 color = MaterialTheme.colorScheme.secondary,
                             )
                         }
+                    }
+                    OutlinedButton(
+                        onClick = onOpenThemeAndSound,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.MusicNote,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.size(6.dp))
+                        val soundText = if (uiState.appearancePrefs.soundMuted) {
+                            "${uiState.appearancePrefs.soundId.displayName} (Muted)"
+                        } else {
+                            uiState.appearancePrefs.soundId.displayName
+                        }
+                        Text("Theme & Sound · $soundText")
                     }
                 }
             }
