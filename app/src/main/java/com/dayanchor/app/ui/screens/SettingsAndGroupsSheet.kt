@@ -21,6 +21,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -43,6 +44,7 @@ fun SettingsAndGroupsSheet(
     groupRoom: RoomLeaderboardResponse?,
     groupStatusMessage: String?,
     onSetDailyGoal: (Int) -> Unit,
+    onSetNudgesEnabled: (Boolean) -> Unit,
     onExportBackup: () -> Unit,
     onImportBackup: () -> Unit,
     onJoinOrSyncGroup: (FocusGroupConfig) -> Unit,
@@ -80,7 +82,7 @@ fun SettingsAndGroupsSheet(
                 style = MaterialTheme.typography.titleLarge,
             )
 
-            // Daily Goal
+            // Daily Goal & Companion Nudges
             Text(text = "Daily study goal", style = MaterialTheme.typography.titleMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(60, 90, 120, 180, 240).forEach { mins ->
@@ -90,6 +92,23 @@ fun SettingsAndGroupsSheet(
                         label = { Text("${mins}m") },
                     )
                 }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(text = "Study companion nudges", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = "Shows a gentle daily-goal reminder on Today.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(
+                    checked = uiState.nudgesEnabled,
+                    onCheckedChange = onSetNudgesEnabled,
+                )
             }
 
             HorizontalDivider()

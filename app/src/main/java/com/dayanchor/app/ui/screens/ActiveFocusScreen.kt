@@ -3,6 +3,8 @@ package com.dayanchor.app.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +20,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +51,7 @@ fun ActiveFocusScreen(
     onCancel: () -> Unit,
     onEmergencyExit: () -> Unit,
     onOpenThemeAndSound: () -> Unit,
+    onAddStudyStamp: (String, String) -> Unit,
     onDoneBackToToday: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -65,6 +69,8 @@ fun ActiveFocusScreen(
     }
 
     var showEmergencyDialog by remember { mutableStateOf(false) }
+    var stampSaved by remember(session.id) { mutableStateOf(false) }
+    var selectedStamp by remember { mutableStateOf("Anchor") }
 
     Column(
         modifier = modifier
@@ -231,6 +237,51 @@ fun ActiveFocusScreen(
                     }
                 }
                 FocusSessionState.COMPLETED, FocusSessionState.INTERRUPTED, FocusSessionState.IDLE -> {
+                    if (session.state == FocusSessionState.COMPLETED && !stampSaved) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Text("Save a Study Stamp (optional)", style = MaterialTheme.typography.titleMedium)
+                                @OptIn(ExperimentalLayoutApi::class)
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf("Anchor", "Deep Work", "Solved", "Notes").forEach { code ->
+                                        FilterChip(
+                                            selected = selectedStamp == code,
+                                            onClick = { selectedStamp = code },
+                                            label = { Text(code) },
+                                        )
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            onAddStudyStamp(selectedStamp, session.subjectTag ?: "Study")
+                                            stampSaved = true
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        Text("Save stamp")
+                                    }
+                                    TextButton(
+                                        onClick = { stampSaved = true },
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        Text("Skip")
+                                    }
+                                }
+                            }
+                        }
+                    }
                     Button(
                         onClick = onDoneBackToToday,
                         modifier = Modifier

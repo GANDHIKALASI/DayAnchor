@@ -180,6 +180,7 @@ private fun DayAnchorRoot(
                     onOpenProtection = { navController.navigate(TopDestination.PROTECTION.route) },
                     onOpenThemeAndSound = { showThemeSoundSheet = true },
                     onOpenSettingsAndGroups = { showSettingsSheet = true },
+                    onMuteNudges = { viewModel.setNudgesEnabled(false) },
                 )
             }
             composable(ROUTE_ACTIVE_FOCUS) {
@@ -190,6 +191,7 @@ private fun DayAnchorRoot(
                     onCancel = { viewModel.finishOrCancelSession(completed = false) },
                     onEmergencyExit = viewModel::emergencyExitSession,
                     onOpenThemeAndSound = { showThemeSoundSheet = true },
+                    onAddStudyStamp = viewModel::addStudyStamp,
                     onDoneBackToToday = {
                         viewModel.resetToIdle()
                         navController.popBackStack(TopDestination.TODAY.route, inclusive = false)
@@ -232,6 +234,7 @@ private fun DayAnchorRoot(
                 ProgressScreen(
                     uiState = uiState,
                     onCycleAppCategory = viewModel::cycleAppCategory,
+                    onDeleteStudyStamp = viewModel::deleteStudyStamp,
                     onOpenUsageAccessSettings = onOpenUsageAccessSettings,
                 )
             }
@@ -256,6 +259,7 @@ private fun DayAnchorRoot(
             groupRoom = uiState.groupRoom,
             groupStatusMessage = uiState.groupStatusMessage,
             onSetDailyGoal = viewModel::setDailyGoalMinutes,
+            onSetNudgesEnabled = viewModel::setNudgesEnabled,
             onExportBackup = { exportLauncher.launch("dayanchor-backup.json") },
             onImportBackup = { importLauncher.launch(arrayOf("application/json", "*/*")) },
             onJoinOrSyncGroup = viewModel::joinOrSyncGroup,

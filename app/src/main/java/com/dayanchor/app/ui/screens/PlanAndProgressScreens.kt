@@ -331,6 +331,7 @@ private fun formatWeekdays(days: Set<Int>): String {
 fun ProgressScreen(
     uiState: DayAnchorUiState,
     onCycleAppCategory: (String) -> Unit,
+    onDeleteStudyStamp: (String) -> Unit,
     onOpenUsageAccessSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -559,6 +560,41 @@ fun ProgressScreen(
                                     label = { Text(app.category.label) },
                                 )
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (uiState.studyStamps.isNotEmpty()) {
+            Text(text = "Stamp Book", style = MaterialTheme.typography.titleLarge)
+            uiState.studyStamps.forEach { stamp ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(text = "${stamp.stampCode} · ${stamp.subjectTag}", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                text = stamp.localDateKey,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        IconButton(onClick = { onDeleteStudyStamp(stamp.id) }) {
+                            Icon(
+                                imageVector = Icons.Outlined.DeleteOutline,
+                                contentDescription = "Delete stamp",
+                            )
                         }
                     }
                 }
