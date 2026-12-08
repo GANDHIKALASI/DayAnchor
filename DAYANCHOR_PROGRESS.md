@@ -7,13 +7,13 @@ Updated 6 December 2026. Keep this file at the repository root and update it whe
 | Field | Current value |
 |---|---|
 | Project | DayAnchor clean-slate Android rebuild |
-| Active phase | P5 (`DA-11` Study Experience: `F11`, `I04`–`I07`) implemented, unit-tested (35/35 pass), and installed on `24066PC95I`. Next: `DA-09` (Facebook/Snapchat `B04`, `B08`, `B13`) or merge verified branches into `main`. |
-| Clean rebuild status | `DA-01`–`DA-08`, `DA-10`, `DA-11`, `DA-12` (`I08`), and `DA-13` (`S01`–`S04`) compiled (`app-debug.apk`), unit-tested (35/35 pass), and installed on `24066PC95I`. |
+| Active phase | P4 (`DA-09` Facebook/Snapchat experimental adapters `B04`, multi-window protection `B08`, inline separation `B13`) implemented & unit-tested (37/37 pass). Next: `DA-14` Apple iOS/iPadOS feasibility (`S05`) or real-device QA on `A01`–`A02`. |
+| Clean rebuild status | `DA-01`–`DA-13` compiled (`app-debug.apk`), unit-tested (37/37 pass), and installed on `24066PC95I`. |
 | Existing baseline | Old v0.2 prototype compiled into a signed debug APK. The user rejected its UI and reported that the blocking controls did not actually work in use. |
 | Prior evidence | Old APK signature verified. REA identified the compiled blocking methods, and rule-level and dashboard smoke checks passed. These checks establish packaging and isolated behavior only. |
 | Important evidence gap | No reproducible Instagram or YouTube handset run from the prior workspace. Exact failure reproduction, Android version, social app versions, timestamps and logs remain to collect. |
 | Prototype disposition | Archive as historical reference. A fresh UI direction and working protection path are required. |
-| Current owner and branch | `main` (tagged `v0.3.0-preview.1`, merged from `feat/da-11-widget-nudges-stamps`) |
+| Current owner and branch | `feat/da-09-facebook-snapchat-adapters` (from `main` @ `63b52a4`, tagged `v0.3.0-preview.1`) |
 | Device and tool availability | Xiaomi POCO `24066PC95I` (`breeze_p_in`, Android 16) connected via ADB (`4ba7d4e0`). Instagram `457.0.0.55.73`, YouTube `21.47.483`. |
 | Immediate next action | Publish pre-release `v0.3.0-preview.1` on GitHub Releases (staged APK + `.sha256`), then proceed to `DA-09` (Facebook/Snapchat `B04`, `B08`, `B13`) and remaining `A01`/`A02` DM Reel checks. |
 
@@ -31,7 +31,7 @@ All statuses below refer to the **new build**. Historical v0.2 checks do not car
 | DA-06 Timers and onboarding | P2 | F01–F05, F10 | IMPLEMENTED | `FocusTimerEngine` (Countdown, Stopwatch, configurable Pomodoro), custom subjects, daily study goal, Room `focus_history`, `OnboardingScreen` (`F10`: searchable exams, year, goal, starter schedule, exam-free skip, resumable), and 1 `OnboardingModelsTest` case. |
 | DA-07 Scheduler and stronger rules | P3 | F06–F09, B06, B07 | IMPLEMENTED | `B07` Strict Mode, `F06`–`F08` recurring schedules + snooze/overlap, `B06` `UsageQuotaRepository` + daily limits, `F09` `FocusNotificationManager` (ongoing timer + phase-completion alerts + deep link), and 3 `ScheduleAndQuotaTest` cases. |
 | DA-08 Insights | P3 | I01–I03 | IMPLEMENTED | `InsightsCalculator` (streak days, 7-day trend, subject totals, category classification + user overrides), `ProgressScreen` 7-day bar chart, subject breakdown, `UsageStatsManager` screen-time + category reassignment, and 3 `InsightsCalculatorTest` cases. |
-| DA-09 More blocking adapters | P4 | B04, B05, B08, B13 | PLANNED | Verify Facebook and Snapchat separately, custom rules, inline coverage and supported multi-window behavior. Document any unavailable protection. |
+| DA-09 More blocking adapters | P4 | B04, B05, B08, B13 | IMPLEMENTED | `FacebookReelsAdapter` & `SnapchatSpotlightAdapter` (experimental, full-screen only, marked unverified until tested on a handset with those apps), `B08` multi-window/split-screen check across visible `TYPE_APPLICATION` windows, and 2 new `ViewerAdaptersTest` cases (8/8). |
 | DA-10 Channels and websites | P4 | B09–B11 | IMPLEMENTED | `YouTubeStudyConfig` + `YouTubeStudyEvaluator` (`B09`), `WebsitePolicyConfig` + `WebsitePolicyEvaluator` (`B10` adult/domain blocklist, `B11` Browser Study Mode allowlist for Chrome/Brave/Firefox/Samsung/Edge/Opera), DataStore persistence, `ProtectionScreen` UI, `BlockedShieldActivity` reasons, and 4 `StudyModeContractsTest` cases. |
 | DA-11 Study experience | P5 | F11, I04–I07 | IMPLEMENTED | `I06` (4 study themes incl. Aurora Forest), `I07` (6 on-device PCM focus sounds + `AudioManager` focus handoff), `I04` (`DayAnchorWidgetProvider` home-screen widget), `F11` (Anchor companion nudges with Mute), and `I05` (`StudyStampEntity` `MIGRATION_2_3` + Stamp Book). |
 | DA-12 Local data and dashboard | P5 | I08 | IMPLEMENTED | `DayAnchorBackup` + `BackupSerializer` (versioned JSON schema v1, SAF export/import for rules, schedules, subjects, goal, themes/audio, Study Mode, categories & history) + 2 `BackupSerializerTest` cases. Self-hosted web dashboard pending. |
@@ -76,6 +76,7 @@ Use `PLANNED`, `READY`, `IN PROGRESS`, `IMPLEMENTED`, `VERIFIED`, `BLOCKED`, `RE
 | BUILD-09 · 2026-12-08 | `app-debug.apk` (built & installed), `24066PC95I` | `./gradlew testDebugUnitTest assembleDebug --no-daemon` passed (45 tasks, 35/35 unit tests including `OnboardingModelsTest`) and installed on `24066PC95I`. | `app/build/test-results/testDebugUnitTest/TEST-*.xml` |
 | BUILD-10 · 2026-12-08 | `app-debug.apk` (built & installed), `24066PC95I` | `./gradlew testDebugUnitTest assembleDebug --no-daemon` passed (45 tasks, 35/35 unit tests) with `DayAnchorWidgetProvider`, `StudyStampEntity` (`MIGRATION_2_3`), and Companion nudges installed on `24066PC95I`. | `app/build/test-results/testDebugUnitTest/TEST-*.xml` |
 | DEVICE-03 · 2026-12-08 | `24066PC95I` (Android 16), YT `21.47.483`, IG `457.0.0.55.73` | Verified live toggle round-trip: YouTube rule ON (`rev=24`/`rev=26`) auto-closed Shorts (`youtube_shorts_viewer`) back to Home; YouTube rule OFF (`rev=25`, `rules=1`) kept `reel_watch_fragment_root` open. Instagram rule ON (`rev=26`) auto-closed Reels back to `feed_tab`. | `logcat -s DayAnchorA11y` & `dumpsys activity top` |
+| BUILD-11 · 2026-12-08 | `app-debug.apk` (`dcb4c56b061d0d2c1a37f557aafba21085188b9f05e4264afca3fd5794eb4892`), `24066PC95I` | `./gradlew testDebugUnitTest assembleDebug --no-daemon` passed (45 tasks, 37/37 unit tests including `FacebookReelsAdapter` & `SnapchatSpotlightAdapter`) and installed on `24066PC95I`. | `app/build/test-results/testDebugUnitTest/TEST-*.xml` |
 
 ## Decisions and blockers
 

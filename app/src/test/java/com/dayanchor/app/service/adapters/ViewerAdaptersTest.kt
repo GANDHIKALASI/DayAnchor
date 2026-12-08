@@ -9,6 +9,8 @@ class ViewerAdaptersTest {
 
     private val igAdapter = InstagramViewerAdapter()
     private val ytAdapter = YouTubeViewerAdapter()
+    private val fbAdapter = FacebookReelsAdapter()
+    private val snapAdapter = SnapchatSpotlightAdapter()
     private val screenW = 1080
     private val screenH = 2460
 
@@ -72,6 +74,36 @@ class ViewerAdaptersTest {
         val detected = ytAdapter.detect(nodes, screenW, screenH, "21.47.483", 3_000L)
         assertNotNull(detected)
         assertEquals("youtube_shorts_viewer", detected?.viewerId)
+    }
+
+    @Test
+    fun facebookReelsAdapterBlocksFullscreenAndPermitsComposer() {
+        val reelsNodes = listOf(
+            UiNodeSnapshot("com.facebook.katana:id/fb_reels_viewer_container", true, false, 0, 0, 1080, 2300),
+        )
+        val detected = fbAdapter.detect(reelsNodes, screenW, screenH, null, 4_000L)
+        assertNotNull(detected)
+        assertEquals("facebook_reels_viewer", detected?.viewerId)
+
+        val composerNodes = reelsNodes + listOf(
+            UiNodeSnapshot("com.facebook.katana:id/composer_status_text", true, false, 50, 400, 900, 600),
+        )
+        assertNull(fbAdapter.detect(composerNodes, screenW, screenH, null, 4_000L))
+    }
+
+    @Test
+    fun snapchatSpotlightAdapterBlocksFullscreenAndPermitsChat() {
+        val spotlightNodes = listOf(
+            UiNodeSnapshot("com.snapchat.android:id/spotlight_player_container", true, false, 0, 0, 1080, 2300),
+        )
+        val detected = snapAdapter.detect(spotlightNodes, screenW, screenH, null, 5_000L)
+        assertNotNull(detected)
+        assertEquals("snapchat_spotlight_viewer", detected?.viewerId)
+
+        val chatNodes = spotlightNodes + listOf(
+            UiNodeSnapshot("com.snapchat.android:id/chat_input_text_field", true, false, 50, 2100, 900, 2250),
+        )
+        assertNull(snapAdapter.detect(chatNodes, screenW, screenH, null, 5_000L))
     }
 }
 

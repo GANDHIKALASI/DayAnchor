@@ -214,7 +214,11 @@ class LocalStateStore(private val context: Context) {
     val ruleSnapshot: Flow<RuleSnapshot> = context.dayAnchorDataStore.data.map { prefs ->
         val raw = prefs[keyRuleSnapshot]
         if (raw != null) {
-            runCatching { json.decodeFromString<RuleSnapshot>(raw) }.getOrElse { defaultRuleSnapshot() }
+            val decoded = runCatching { json.decodeFromString<RuleSnapshot>(raw) }
+                .getOrElse { defaultRuleSnapshot() }
+            val existingIds = decoded.rules.map { it.id }.toSet()
+            val missingDefaults = defaultRuleSnapshot().rules.filter { it.id !in existingIds }
+            if (missingDefaults.isEmpty()) decoded else decoded.copy(rules = decoded.rules + missingDefaults)
         } else {
             defaultRuleSnapshot()
         }
@@ -415,6 +419,22 @@ class LocalStateStore(private val context: Context) {
                     id = "default_yt_shorts",
                     packageName = "com.google.android.youtube",
                     appLabel = "YouTube",
+                    kind = RuleKind.SELECTIVE_VIEWER,
+                    scope = RuleScope.ALWAYS_ON,
+                    enabled = false,
+                ),
+                Rule(
+                    id = "default_fb_reels",
+                    packageName = "com.facebook.katana",
+                    appLabel = "Facebook (Experimental)",
+                    kind = RuleKind.SELECTIVE_VIEWER,
+                    scope = RuleScope.ALWAYS_ON,
+                    enabled = false,
+                ),
+                Rule(
+                    id = "default_snap_spotlight",
+                    packageName = "com.snapchat.android",
+                    appLabel = "Snapchat (Experimental)",
                     kind = RuleKind.SELECTIVE_VIEWER,
                     scope = RuleScope.ALWAYS_ON,
                     enabled = false,

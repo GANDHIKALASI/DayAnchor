@@ -23,7 +23,9 @@ import com.dayanchor.app.domain.policy.WebsitePolicyEvaluator
 import com.dayanchor.app.domain.policy.YouTubeStudyConfig
 import com.dayanchor.app.domain.policy.YouTubeStudyEvaluator
 import com.dayanchor.app.service.adapters.AccessibilityViewerDetector
+import com.dayanchor.app.service.adapters.FacebookReelsAdapter
 import com.dayanchor.app.service.adapters.InstagramViewerAdapter
+import com.dayanchor.app.service.adapters.SnapchatSpotlightAdapter
 import com.dayanchor.app.service.adapters.YouTubeViewerAdapter
 import com.dayanchor.app.service.adapters.collectUiNodeSnapshots
 import com.dayanchor.app.ui.BlockedShieldActivity
@@ -43,6 +45,8 @@ class DayAnchorAccessibilityService : AccessibilityService() {
     private val adapters: Map<String, AccessibilityViewerDetector> = listOf(
         InstagramViewerAdapter(),
         YouTubeViewerAdapter(),
+        FacebookReelsAdapter(),
+        SnapchatSpotlightAdapter(),
     ).associateBy { it.packageName }
 
     @Volatile
@@ -145,18 +149,34 @@ class DayAnchorAccessibilityService : AccessibilityService() {
             activeScheduleActive = scheduleActiveNow,
             dailyUsageMinutesByPackage = cachedUsageMinutes,
         )
-        val context = buildForegroundContext(packageName, snapshot, nowMs)
 
-        when (val decision = evaluator.evaluate(snapshot, context, nowMs)) {
-            is PermitOrBlock.BlockWholeApp -> {
-                Log.i(TAG, "BlockWholeApp pkg=$packageName reason=${decision.reasonCode}")
-                handleWholeAppBlock(snapshot, decision, nowMs)
-            }
-            is PermitOrBlock.CloseViewer -> {
-                handleCloseViewer(decision, nowMs)
-            }
-            is PermitOrBlock.Permit -> {
-                evaluateStudyAndWebsitePolicies(packageName, nowMs)
+        // B08: Check all visible application windows (covers split-screen / floating windows).
+        val visibleAppPackages = windows
+            ?.asSequence()
+            ?.filter { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }
+            ?.mapNotNull { it.root?.packageName?.toString()?.trim() }
+            ?.filter { it.isNotEmpty() && it !in PolicyEvaluator.EXEMPT_PACKAGES }
+            ?.distinct()
+            ?.toList()
+            ?: listOf(packageName)
+
+        for (pkg in visibleAppPackages) {
+            val context = buildForegroundContext(pkg, snapshot, nowMs)
+            when (val decision = evaluator.evaluate(snapshot, context, nowMs)) {
+                is PermitOrBlock.BlockWholeApp -> {
+                    Log.i(TAG, "BlockWholeApp pkg=$pkg reason=${decision.reasonCode}")
+                    handleWholeAppBlock(snapshot, decision, nowMs)
+                    return
+                }
+                is PermitOrBlock.CloseViewer -> {
+                    handleCloseViewer(decision, nowMs)
+                    return
+                }
+                is PermitOrBlock.Permit -> {
+                    if (pkg == packageName) {
+                        evaluateStudyAndWebsitePolicies(pkg, nowMs)
+                    }
+                }
             }
         }
     }
