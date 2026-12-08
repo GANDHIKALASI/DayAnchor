@@ -5,22 +5,28 @@ import android.app.Application
 import android.content.ComponentName
 import android.content.Context
 import android.os.Process
+import android.os.SystemClock
 import android.provider.Settings
 import android.text.TextUtils
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.dayanchor.app.DayAnchorApp
+import com.dayanchor.app.data.local.FocusHistoryEntity
 import com.dayanchor.app.data.local.InstalledAppInfo
 import com.dayanchor.app.data.local.InstalledAppsRepository
+import com.dayanchor.app.data.local.LocalStateStore
 import com.dayanchor.app.domain.policy.FocusMode
 import com.dayanchor.app.domain.policy.FocusSession
 import com.dayanchor.app.domain.policy.FocusSessionState
+import com.dayanchor.app.domain.policy.FocusTimerEngine
+import com.dayanchor.app.domain.policy.PomodoroConfig
 import com.dayanchor.app.domain.policy.ProtectionHealth
 import com.dayanchor.app.domain.policy.ProtectionRuntime
 import com.dayanchor.app.domain.policy.Rule
 import com.dayanchor.app.domain.policy.RuleKind
 import com.dayanchor.app.domain.policy.RuleScope
 import com.dayanchor.app.domain.policy.RuleSnapshot
+import com.dayanchor.app.domain.policy.ServiceRuntimeState
 import com.dayanchor.app.domain.policy.computeProtectionHealth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -31,16 +37,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import java.util.UUID
 
 data class DayAnchorUiState(
-    val session: FocusSession = FocusSession(
-        id = "idle",
-        mode = FocusMode.COUNTDOWN,
-        state = FocusSessionState.IDLE,
-        subjectTag = "General Study",
-        plannedDurationSec = 25 * 60,
-    ),
+    val session: FocusSession = LocalStateStore.defaultFocusSession(),
     val ruleSnapshot: RuleSnapshot = RuleSnapshot(
         revision = 1L,
         updatedAtEpochMs = 0L,
@@ -48,8 +49,15 @@ data class DayAnchorUiState(
     ),
     val protectionHealth: ProtectionHealth = ProtectionHealth(),
     val recentBlockCount: Int = 0,
+    val selectedMode: FocusMode = FocusMode.COUNTDOWN,
     val selectedDurationMinutes: Int = 25,
     val selectedSubject: String = "General Study",
+    val strictModeSelected: Boolean = false,
+    val pomodoroConfig: PomodoroConfig = PomodoroConfig(),
+    val subjects: List<String> = LocalStateStore.DEFAULT_SUBJECTS,
+    val dailyGoalMinutes: Int = 120,
+    val todayFocusedSeconds: Int = 0,
+    val focusHistory: List<FocusHistoryEntity> = emptyList(),
     val installedApps: List<InstalledAppInfo> = emptyList(),
 )
 
@@ -57,14 +65,39 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as DayAnchorApp
     private val store = app.stateStore
     private val blockEventDao = app.database.blockEventDao()
+    private val focusHistoryDao = app.database.focusHistoryDao()
     private val installedAppsRepo = InstalledAppsRepository(application)
 
+    private val selectedMode = MutableStateFlow(FocusMode.COUNTDOWN)
     private val selectedDurationMinutes = MutableStateFlow(25)
     private val selectedSubject = MutableStateFlow("General Study")
-    private val permissionFlags = MutableStateFlow(false to false) // accessibility to usageAccess
+    private val strictModeSelected = MutableStateFlow(false)
+    private val permissionFlags = MutableStateFlow(false to false)
     private val installedApps = MutableStateFlow<List<InstalledAppInfo>>(emptyList())
 
     private var tickerJob: Job? = null
+
+    private val todayKey: String
+        get() = LocalDate.now().toString()
+
+    private val timerPreferencesFlow = combine(
+        selectedMode,
+        selectedDurationMinutes,
+        selectedSubject,
+        strictModeSelected,
+        store.pomodoroConfig,
+    ) { mode, durationMin, subject, strict, pomoConfig ->
+        TimerSelections(mode, durationMin, subject, strict, pomoConfig)
+    }
+
+    private val progressDataFlow = combine(
+        store.subjects,
+        store.dailyGoalMinutes,
+        focusHistoryDao.observeTotalSecondsForDate(todayKey),
+        focusHistoryDao.observeRecent(20),
+    ) { subjects, goalMin, todaySec, history ->
+        ProgressData(subjects, goalMin, todaySec, history)
+    }
 
     val uiState: StateFlow<DayAnchorUiState> = combine(
         store.focusSession,
@@ -72,23 +105,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         ProtectionRuntime.state,
         permissionFlags,
         blockEventDao.observeCount(),
-        selectedDurationMinutes,
-        selectedSubject,
+        timerPreferencesFlow,
+        progressDataFlow,
         installedApps,
     ) { values ->
         val session = values[0] as FocusSession
         val rawSnapshot = values[1] as RuleSnapshot
-        val runtime = values[2] as com.dayanchor.app.domain.policy.ServiceRuntimeState
+        val runtime = values[2] as ServiceRuntimeState
         @Suppress("UNCHECKED_CAST")
         val perms = values[3] as Pair<Boolean, Boolean>
-        val count = values[4] as Int
-        val durationMin = values[5] as Int
-        val subject = values[6] as String
+        val blockCount = values[4] as Int
+        val timerSel = values[5] as TimerSelections
+        val progress = values[6] as ProgressData
         @Suppress("UNCHECKED_CAST")
         val apps = values[7] as List<InstalledAppInfo>
 
         val effectiveSnapshot = rawSnapshot.copy(
-            activeFocusActive = session.state == FocusSessionState.RUNNING,
+            activeFocusActive = session.isFocusProtectionActive,
+            strictModeActive = session.isStrictLockedNow,
         )
         val health = computeProtectionHealth(
             accessibilityEnabled = perms.first,
@@ -101,9 +135,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             session = session,
             ruleSnapshot = effectiveSnapshot,
             protectionHealth = health,
-            recentBlockCount = count,
-            selectedDurationMinutes = durationMin,
-            selectedSubject = subject,
+            recentBlockCount = blockCount,
+            selectedMode = timerSel.mode,
+            selectedDurationMinutes = timerSel.durationMinutes,
+            selectedSubject = timerSel.subject,
+            strictModeSelected = timerSel.strictMode,
+            pomodoroConfig = timerSel.pomodoroConfig,
+            subjects = progress.subjects,
+            dailyGoalMinutes = progress.dailyGoalMinutes,
+            todayFocusedSeconds = progress.todayFocusedSeconds,
+            focusHistory = progress.history,
             installedApps = apps,
         )
     }.stateIn(
@@ -127,6 +168,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun selectMode(mode: FocusMode) {
+        selectedMode.value = mode
+    }
+
     fun selectDuration(minutes: Int) {
         selectedDurationMinutes.value = minutes
     }
@@ -135,18 +180,63 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         selectedSubject.value = subject
     }
 
+    fun setStrictModeSelected(enabled: Boolean) {
+        strictModeSelected.value = enabled
+    }
+
+    fun updatePomodoroConfig(config: PomodoroConfig) {
+        viewModelScope.launch {
+            store.savePomodoroConfig(config)
+        }
+    }
+
+    fun addCustomSubject(rawName: String) {
+        val trimmed = rawName.trim()
+        if (trimmed.isEmpty()) return
+        val current = uiState.value.subjects
+        if (current.any { it.equals(trimmed, ignoreCase = true) }) {
+            selectedSubject.value = current.first { it.equals(trimmed, ignoreCase = true) }
+            return
+        }
+        viewModelScope.launch {
+            store.saveSubjects(current + trimmed)
+            selectedSubject.value = trimmed
+        }
+    }
+
     fun startFocusSession() {
-        val durationSec = selectedDurationMinutes.value * 60
-        val newSession = FocusSession(
-            id = UUID.randomUUID().toString(),
-            mode = FocusMode.COUNTDOWN,
-            state = FocusSessionState.RUNNING,
-            subjectTag = selectedSubject.value,
-            plannedDurationSec = durationSec,
-            elapsedSec = 0,
-            startedAtEpochMs = System.currentTimeMillis(),
-            monotonicStartMs = android.os.SystemClock.elapsedRealtime(),
-        )
+        val now = System.currentTimeMillis()
+        val mono = SystemClock.elapsedRealtime()
+        val id = UUID.randomUUID().toString()
+        val subject = selectedSubject.value
+        val strict = strictModeSelected.value
+
+        val newSession = when (selectedMode.value) {
+            FocusMode.COUNTDOWN -> FocusTimerEngine.startCountdown(
+                id = id,
+                subject = subject,
+                durationMinutes = selectedDurationMinutes.value,
+                strictMode = strict,
+                nowEpochMs = now,
+                monotonicNowMs = mono,
+            )
+            FocusMode.STOPWATCH -> FocusTimerEngine.startStopwatch(
+                id = id,
+                subject = subject,
+                strictMode = strict,
+                nowEpochMs = now,
+                monotonicNowMs = mono,
+            )
+            FocusMode.POMODORO -> FocusTimerEngine.startPomodoro(
+                id = id,
+                subject = subject,
+                config = uiState.value.pomodoroConfig,
+                strictMode = strict,
+                nowEpochMs = now,
+                monotonicNowMs = mono,
+            )
+        }
+
         viewModelScope.launch {
             store.saveFocusSession(newSession)
             startTicker()
@@ -171,11 +261,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun finishOrCancelSession(completed: Boolean) {
-        tickerJob?.cancel()
         val current = uiState.value.session
-        val nextState = if (completed) FocusSessionState.COMPLETED else FocusSessionState.INTERRUPTED
+        // Strict Mode prevents normal early cancel; emergency exit uses emergencyExitSession().
+        if (!completed && current.isStrictLockedNow) return
+        endSessionInternal(current = current, completedNormally = completed)
+    }
+
+    fun emergencyExitSession() {
+        val current = uiState.value.session
+        endSessionInternal(current = current, completedNormally = false)
+    }
+
+    private fun endSessionInternal(current: FocusSession, completedNormally: Boolean) {
+        tickerJob?.cancel()
+        val nextState = if (completedNormally) FocusSessionState.COMPLETED else FocusSessionState.INTERRUPTED
         viewModelScope.launch {
-            store.saveFocusSession(current.copy(state = nextState))
+            store.saveFocusSession(current.copy(state = nextState, strictEndEpochMs = null))
+            if (current.elapsedSec >= 10) {
+                recordFocusHistory(current, current.elapsedSec, completedNormally)
+            }
         }
     }
 
@@ -183,19 +287,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         tickerJob?.cancel()
         viewModelScope.launch {
             store.saveFocusSession(
-                FocusSession(
-                    id = "idle",
-                    mode = FocusMode.COUNTDOWN,
-                    state = FocusSessionState.IDLE,
+                LocalStateStore.defaultFocusSession().copy(
+                    mode = selectedMode.value,
                     subjectTag = selectedSubject.value,
                     plannedDurationSec = selectedDurationMinutes.value * 60,
-                    elapsedSec = 0,
                 ),
             )
         }
     }
 
     fun toggleRule(ruleId: String) {
+        if (uiState.value.session.isStrictLockedNow) return
         val current = uiState.value.ruleSnapshot
         val updatedRules = current.rules.map { rule ->
             if (rule.id == ruleId) rule.copy(enabled = !rule.enabled) else rule
@@ -204,6 +306,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun cycleRuleScope(ruleId: String) {
+        if (uiState.value.session.isStrictLockedNow) return
         val current = uiState.value.ruleSnapshot
         val updatedRules = current.rules.map { rule ->
             if (rule.id == ruleId) {
@@ -221,6 +324,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun addWholeAppRule(appInfo: InstalledAppInfo, scope: RuleScope) {
+        if (uiState.value.session.isStrictLockedNow) return
         val current = uiState.value.ruleSnapshot
         val existing = current.rules.firstOrNull {
             it.packageName == appInfo.packageName && it.kind == RuleKind.WHOLE_APP
@@ -243,6 +347,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun removeRule(ruleId: String) {
+        if (uiState.value.session.isStrictLockedNow) return
         val current = uiState.value.ruleSnapshot
         val updatedRules = current.rules.filterNot { it.id == ruleId }
         saveUpdatedSnapshot(current, updatedRules)
@@ -273,19 +378,41 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 delay(1_000L)
                 val current = uiState.value.session
                 if (current.state != FocusSessionState.RUNNING) break
-                val nextElapsed = current.elapsedSec + 1
-                if (nextElapsed >= current.plannedDurationSec) {
-                    store.saveFocusSession(
-                        current.copy(
-                            elapsedSec = current.plannedDurationSec,
-                            state = FocusSessionState.COMPLETED,
-                        ),
-                    )
-                    break
-                } else {
-                    store.saveFocusSession(current.copy(elapsedSec = nextElapsed))
+                val (nextSession, didCompleteFocus) = FocusTimerEngine.tickOneSecond(
+                    session = current,
+                    nowEpochMs = System.currentTimeMillis(),
+                )
+                store.saveFocusSession(nextSession)
+                if (didCompleteFocus) {
+                    val completedDur = if (current.mode == FocusMode.POMODORO) {
+                        current.pomodoroConfig.focusMinutes * 60
+                    } else {
+                        current.plannedDurationSec
+                    }
+                    recordFocusHistory(current, completedDur, completedNormally = true)
                 }
+                if (nextSession.state != FocusSessionState.RUNNING) break
             }
+        }
+    }
+
+    private fun recordFocusHistory(
+        session: FocusSession,
+        durationSec: Int,
+        completedNormally: Boolean,
+    ) {
+        viewModelScope.launch(Dispatchers.IO) {
+            focusHistoryDao.insert(
+                FocusHistoryEntity(
+                    id = UUID.randomUUID().toString(),
+                    completedAtEpochMs = System.currentTimeMillis(),
+                    localDateKey = todayKey,
+                    subjectTag = session.subjectTag ?: "General Study",
+                    mode = session.mode.name,
+                    durationSec = durationSec,
+                    completedNormally = completedNormally,
+                ),
+            )
         }
     }
 
@@ -318,4 +445,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
         return mode == AppOpsManager.MODE_ALLOWED
     }
+
+    private data class TimerSelections(
+        val mode: FocusMode,
+        val durationMinutes: Int,
+        val subject: String,
+        val strictMode: Boolean,
+        val pomodoroConfig: PomodoroConfig,
+    )
+
+    private data class ProgressData(
+        val subjects: List<String>,
+        val dailyGoalMinutes: Int,
+        val todayFocusedSeconds: Int,
+        val history: List<FocusHistoryEntity>,
+    )
 }

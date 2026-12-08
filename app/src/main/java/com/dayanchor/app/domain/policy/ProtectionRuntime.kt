@@ -20,14 +20,19 @@ object ProtectionRuntime {
     private val _state = MutableStateFlow(ServiceRuntimeState())
     val state: StateFlow<ServiceRuntimeState> = _state.asStateFlow()
 
-    fun onServiceConnected() {
+    @Volatile
+    private var activeToken: Any? = null
+
+    fun onServiceConnected(token: Any) {
+        activeToken = token
         _state.value = _state.value.copy(
             serviceConnected = true,
             lastError = null,
         )
     }
 
-    fun onPolicyApplied(policy: AppliedPolicy) {
+    fun onPolicyApplied(token: Any, policy: AppliedPolicy) {
+        if (activeToken !== token) return
         _state.value = _state.value.copy(
             serviceConnected = true,
             appliedPolicy = policy,
@@ -39,7 +44,9 @@ object ProtectionRuntime {
         _state.value = _state.value.copy(lastError = message)
     }
 
-    fun onServiceDisconnected() {
+    fun onServiceDisconnected(token: Any) {
+        if (activeToken !== token) return
+        activeToken = null
         _state.value = ServiceRuntimeState(
             serviceConnected = false,
             appliedPolicy = null,

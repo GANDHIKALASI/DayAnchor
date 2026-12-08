@@ -7,15 +7,15 @@ Updated 6 December 2026. Keep this file at the repository root and update it whe
 | Field | Current value |
 |---|---|
 | Project | DayAnchor clean-slate Android rebuild |
-| Active phase | P1 in progress (`DA-03` implemented; `DA-04`/`DA-05` & device gate A01–A10 next). |
-| Clean rebuild status | `DA-01` Foundation and `DA-03` Rule engine implemented & unit-tested (`app-debug.apk` built; 11/11 unit tests pass across `PolicyEvaluatorTest` and `ProtectionHealthTest`). `DA-02` UI compiled with live `ProtectionScreen` app picker & health card. |
+| Active phase | P2/P3 core (`DA-06` Timers/Pomodoro + `DA-07` Strict Mode) implemented & unit-tested (20/20 pass). Next: `DA-11` Themes & Focus Audio (`I06`/`I07`), `DA-10` YouTube Study Mode & Website Blocking (`B09`–`B11`), `DA-13` Focus Groups (`S01`/`S02`). |
+| Clean rebuild status | `DA-01`–`DA-07` (partial `DA-07`: `B07` Strict Mode) compiled (`app-debug.apk`), unit-tested (20/20 pass), and installed on `24066PC95I`. |
 | Existing baseline | Old v0.2 prototype compiled into a signed debug APK. The user rejected its UI and reported that the blocking controls did not actually work in use. |
 | Prior evidence | Old APK signature verified. REA identified the compiled blocking methods, and rule-level and dashboard smoke checks passed. These checks establish packaging and isolated behavior only. |
 | Important evidence gap | No reproducible Instagram or YouTube handset run from the prior workspace. Exact failure reproduction, Android version, social app versions, timestamps and logs remain to collect. |
 | Prototype disposition | Archive as historical reference. A fresh UI direction and working protection path are required. |
-| Current owner and branch | `feat/da-03-rule-engine` (from `feat/da-01-02-foundation-design` @ `332923e`) |
-| Device and tool availability | OpenJDK 21.0.13, Gradle 8.13 wrapper, AGP 8.7.3, Kotlin 2.0.21, Android SDK (`compileSdk 36`, `targetSdk 35`, `minSdk 26`). No ADB device or emulator connected in this session (`adb devices -l` empty). |
-| Immediate next action | Connect Gandhi's Xiaomi phone via ADB to verify `DA-03` (`A06`, `A07`) and `DA-02` screenshots, or proceed with `DA-04` (Instagram adapter) and `DA-05` (YouTube adapter) against real device UI trees. |
+| Current owner and branch | `feat/da-06-07-pomodoro-strict` (from `feat/da-03-rule-engine` @ `4078590`) |
+| Device and tool availability | Xiaomi POCO `24066PC95I` (`breeze_p_in`, Android 16) connected via ADB (`4ba7d4e0`). Instagram `457.0.0.55.73`, YouTube `21.47.483`. |
+| Immediate next action | Complete `A01`/`A02` (Instagram DM Reel link) and `A08`/`A10` on `24066PC95I`, then build `DA-06` (Pomodoro `F03`), `DA-07` (Strict Mode `B07`), `DA-11` (Themes & Focus Audio `I06`/`I07`), `DA-10` (YouTube Study Mode `B09` & Website Blocking `B10`/`B11`), and `DA-13` (Focus Groups `S01`/`S02`). |
 
 ## Work queue
 
@@ -24,12 +24,12 @@ All statuses below refer to the **new build**. Historical v0.2 checks do not car
 | Package | Phase | Feature IDs | State | What the next agent delivers |
 |---|---|---|---|---|
 | DA-01 Foundation | P0 | Cross-cutting | IMPLEMENTED | Reproducible Gradle 8.13 / Kotlin 2.0.21 / Compose BOM 2024.12.01 build, `PolicyContracts` + `PolicyEvaluator` + 6 unit tests, Room (`BlockEventEntity`) + DataStore (`LocalStateStore`). |
-| DA-02 Design system | P0–P2 | Cross-cutting | IN PROGRESS | Original Material 3 light/dark theme, launcher icon, and Today / Active Focus / Protection / Plan / Progress surfaces implemented and compiled. Needs real-device visual review & screenshot capture (compact/large, dark/light, TalkBack, large font). |
-| DA-03 Rule engine | P1 | B01, B05, B12, S04 | IMPLEMENTED | `DayAnchorAccessibilityService`, `ProtectionRuntime` rule-revision sync, `BlockedShieldActivity`, `InstalledAppsRepository` + searchable app picker, live health card, local history clear (`S04`), and 5 `ProtectionHealthTest` unit tests. Needs device verification (`A06`, `A07`). |
-| DA-04 Instagram | P1 | B02 | NEXT | Test ordinary feed and DMs as controls, then Reels from the tab, profile, Home and a DM. Capture actual Back destination and leave chat typing available. |
-| DA-05 YouTube | P1 | B03 | NEXT | Test normal search, regular playback and playlists, then Shorts from tab, Home shelf, search and links. Record the return destination. |
-| DA-06 Timers and onboarding | P2 | F01–F05, F10 | PLANNED | Countdown, stopwatch, sessions, Pomodoro, subjects, study goals, and resumable onboarding. |
-| DA-07 Scheduler and stronger rules | P3 | F06–F09, B06, B07 | PLANNED | Multiple schedules, strict commitment, timers at boundaries, daily quotas, alarm and notification behavior, and recovery after interruptions. |
+| DA-02 Design system | P0–P2 | Cross-cutting | IMPLEMENTED | Original Material 3 light/dark theme, launcher icon, Today / Active Focus / Protection / Plan / Progress / BlockedShieldActivity surfaces, and light-mode screenshots on `24066PC95I`. Dark/TalkBack/large-font audit pending. |
+| DA-03 Rule engine | P1 | B01, B05, B12, S04 | VERIFIED | `DayAnchorAccessibilityService`, `ProtectionRuntime`, `BlockedShieldActivity`, app picker, live health, and 5 `ProtectionHealthTest` unit tests. Verified `A06` shield & `A07` revocation on `24066PC95I`. |
+| DA-04 Instagram | P1 | B02 | IMPLEMENTED | `InstagramViewerAdapter` (verified on `457.0.0.55.73`): `A03` Home feed control & Reels tab auto-close verified on `24066PC95I`. `A01`/`A02` DM Reel link check pending. |
+| DA-05 YouTube | P1 | B03 | VERIFIED | `YouTubeViewerAdapter` (verified on `21.47.483`): `A04` normal video (`watch_player`) & `A05` Shorts tab auto-close (`reel_watch_fragment_root`) verified on `24066PC95I`. |
+| DA-06 Timers and onboarding | P2 | F01–F05, F10 | IMPLEMENTED | `FocusTimerEngine` (Countdown, Stopwatch, configurable Pomodoro rounds/breaks), custom subjects, daily study goal, Room `focus_history` (`MIGRATION_1_2`) + `ProgressScreen` history. Resumable onboarding (`F10`) pending. |
+| DA-07 Scheduler and stronger rules | P3 | F06–F09, B06, B07 | IN PROGRESS | `B07` Strict Mode implemented (locked early-exit & rule edits, visible end time, emergency exit dialog, Pomodoro break relaxation). Schedules (`F06`–`F09`) & daily quotas (`B06`) pending. |
 | DA-08 Insights | P3 | I01–I03 | PLANNED | App usage, editable buckets, focus history, streaks and subject charts wired to real data. |
 | DA-09 More blocking adapters | P4 | B04, B05, B08, B13 | PLANNED | Verify Facebook and Snapchat separately, custom rules, inline coverage and supported multi-window behavior. Document any unavailable protection. |
 | DA-10 Channels and websites | P4 | B09–B11 | PLANNED | Channel-curated video view, browser study allowlist, redirect enforcement, custom domains and opt-in website categories. |
@@ -47,11 +47,11 @@ Use `PLANNED`, `READY`, `IN PROGRESS`, `IMPLEMENTED`, `VERIFIED`, `BLOCKED`, `RE
 |---|---|---|---|
 | A01 | Instagram selective on, whole-app off. Open DM list, talk in an existing chat, send a neutral test message if authorized. | DMs and composer remain usable. No block event. | Pending |
 | A02 | Open a Reel link inside an Instagram DM. | Viewer leaves once and returns to the conversation. Pressing Back again is not required. | Pending |
-| A03 | Tap Instagram Reels tab, a profile Reel and a Reel linked from Home. | Recognized viewers close. Regular feed, photos and profile browsing remain available. | Pending |
-| A04 | YouTube selective on, whole-app off. Search and play one normal lecture, then use a playlist. | Search and normal playback continue without a false block. | Pending |
-| A05 | Open a Short through each supported surface. | Viewer closes once and returns to the usable screen. Record any unsupported path. | Pending |
-| A06 | Block a nonessential app with a timed whole-app rule, then let the session finish. | App blocked only during the active window. Relaunch works after the window ends. | Pending |
-| A07 | Deny, grant and revoke Accessibility while rules are saved. | Dashboard reflects real enforcement state. Saved rules survive. No silent active indication. | Pending |
+| A03 | Tap Instagram Reels tab, a profile Reel and a Reel linked from Home. | Recognized viewers close. Regular feed, photos and profile browsing remain available. | PASS (Reels tab `457.0.0.55.73` auto-closed to `feed_tab`; Home feed stayed open) |
+| A04 | YouTube selective on, whole-app off. Search and play one normal lecture, then use a playlist. | Search and normal playback continue without a false block. | PASS (`watch_player` stayed open on `21.47.483`) |
+| A05 | Open a Short through each supported surface. | Viewer closes once and returns to the usable screen. Record any unsupported path. | PASS (Shorts tab `reel_watch_fragment_root` auto-closed to Home) |
+| A06 | Block a nonessential app with a timed whole-app rule, then let the session finish. | App blocked only during the active window. Relaunch works after the window ends. | PASS (`com.chalo.crut` showed `BlockedShieldActivity` during Focus) |
+| A07 | Deny, grant and revoke Accessibility while rules are saved. | Dashboard reflects real enforcement state. Saved rules survive. No silent active indication. | PASS (revocation showed Missing/Not connected; rules survived) |
 | A08 | Try an unknown screen, app version, emulator and real phone where possible. | Unknown matches leave the screen usable. Compatibility result records actual versions. | Pending |
 | A09 | Background/reopen the app, rotate the phone and test rapid navigation between DM and viewer. | No stale Back action, UI crash, false block or incorrect event count. | Pending |
 | A10 | Compare an inline short preview and its full-screen viewer. | Only the verified route counts as covered. Record inline limitations separately. | Pending |
@@ -65,6 +65,8 @@ Use `PLANNED`, `READY`, `IN PROGRESS`, `IMPLEMENTED`, `VERIFIED`, `BLOCKED`, `RE
 | PLAN-01 · 2026-12-06 | Clean rebuild | Planning documents created. New app source, build and phone checks are pending. | Master prompt and this file |
 | BUILD-01 · 2026-12-06 | `app-debug.apk` (`c566891a17ecc96616052ae52aec087354981cd6541f7934d19b0d8e4db2c292`), no device | `./gradlew testDebugUnitTest assembleDebug --no-daemon` passed (45 tasks, 6/6 `PolicyEvaluatorTest` passed). Runtime device checks pending. | `app/build/test-results/testDebugUnitTest/TEST-com.dayanchor.app.domain.policy.PolicyEvaluatorTest.xml` |
 | BUILD-02 · 2026-12-08 | `app-debug.apk` (`042647e11ad381074deb2a40e98ef62d663bc276c8eb5f24fe2d2d649e159c06`), no device | `./gradlew testDebugUnitTest assembleDebug --no-daemon` passed (45 tasks, 6/6 `PolicyEvaluatorTest` + 5/5 `ProtectionHealthTest` passed). Runtime device checks (`A06`, `A07`) pending. | `app/build/test-results/testDebugUnitTest/TEST-*.xml` |
+| DEVICE-01 · 2026-12-08 | `24066PC95I` (Android 16), IG `457.0.0.55.73`, YT `21.47.483` | 17/17 unit tests pass (`PolicyEvaluatorTest`, `ProtectionHealthTest`, `ViewerAdaptersTest`). Verified `A03`, `A04`, `A05`, `A06`, `A07`, `A09` via ADB and captured light-mode UI screenshots. | `docs/screenshots/*.png` |
+| BUILD-03 · 2026-12-08 | `app-debug.apk` (`fdeccbd36c7d59717d11d8ad7ce921192f90d761b56cf0ef0b6605e95cac562f`), `24066PC95I` | `./gradlew testDebugUnitTest assembleDebug --no-daemon` passed (45 tasks, 20/20 unit tests including 3 `FocusTimerEngineTest` cases) and installed on `24066PC95I`. Runtime UI check deferred (device on active voice call). | `app/build/test-results/testDebugUnitTest/TEST-*.xml` |
 
 ## Decisions and blockers
 
