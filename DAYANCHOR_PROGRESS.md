@@ -7,13 +7,13 @@ Updated 6 December 2026. Keep this file at the repository root and update it whe
 | Field | Current value |
 |---|---|
 | Project | DayAnchor clean-slate Android rebuild |
-| Active phase | P3 (`DA-07` Schedules, Snooze, Overlap & Daily Quotas: `F06`–`F08`, `B06`, `B07`) implemented & unit-tested (29/29 pass). Next: `DA-13` (Self-hosted Focus Groups `S01`–`S03`) or `DA-08` (Insights `I01`–`I03`). |
-| Clean rebuild status | `DA-01`–`DA-07`, `DA-10`, and `DA-11` (`I06`, `I07`) compiled (`app-debug.apk`), unit-tested (29/29 pass). |
+| Active phase | P3 (`DA-08` Insights: `I01`–`I03`) implemented & unit-tested (32/32 pass). Next: `DA-13` (Self-hosted Focus Groups `S01`–`S03`) or `DA-12` (Backup/Restore `I08`). |
+| Clean rebuild status | `DA-01`–`DA-08`, `DA-10`, and `DA-11` (`I06`, `I07`) compiled (`app-debug.apk`), unit-tested (32/32 pass). |
 | Existing baseline | Old v0.2 prototype compiled into a signed debug APK. The user rejected its UI and reported that the blocking controls did not actually work in use. |
 | Prior evidence | Old APK signature verified. REA identified the compiled blocking methods, and rule-level and dashboard smoke checks passed. These checks establish packaging and isolated behavior only. |
 | Important evidence gap | No reproducible Instagram or YouTube handset run from the prior workspace. Exact failure reproduction, Android version, social app versions, timestamps and logs remain to collect. |
 | Prototype disposition | Archive as historical reference. A fresh UI direction and working protection path are required. |
-| Current owner and branch | `feat/da-07-schedules-quotas` (from `feat/da-10-study-mode-websites` @ `5c673bf`) |
+| Current owner and branch | `feat/da-08-insights` (from `feat/da-07-schedules-quotas` @ `24dc565`) |
 | Device and tool availability | Xiaomi POCO `24066PC95I` (`breeze_p_in`, Android 16) connected via ADB (`4ba7d4e0`). Instagram `457.0.0.55.73`, YouTube `21.47.483`. |
 | Immediate next action | Complete `A01`/`A02` (Instagram DM Reel link) and `A08`/`A10` on `24066PC95I`, then build `DA-06` (Pomodoro `F03`), `DA-07` (Strict Mode `B07`), `DA-11` (Themes & Focus Audio `I06`/`I07`), `DA-10` (YouTube Study Mode `B09` & Website Blocking `B10`/`B11`), and `DA-13` (Focus Groups `S01`/`S02`). |
 
@@ -30,7 +30,7 @@ All statuses below refer to the **new build**. Historical v0.2 checks do not car
 | DA-05 YouTube | P1 | B03 | VERIFIED | `YouTubeViewerAdapter` (verified on `21.47.483`): `A04` normal video (`watch_player`) & `A05` Shorts tab auto-close (`reel_watch_fragment_root`) verified on `24066PC95I`. |
 | DA-06 Timers and onboarding | P2 | F01–F05, F10 | IMPLEMENTED | `FocusTimerEngine` (Countdown, Stopwatch, configurable Pomodoro rounds/breaks), custom subjects, daily study goal, Room `focus_history` (`MIGRATION_1_2`) + `ProgressScreen` history. Resumable onboarding (`F10`) pending. |
 | DA-07 Scheduler and stronger rules | P3 | F06–F09, B06, B07 | IMPLEMENTED | `B07` Strict Mode, `F06`–`F08` recurring weekly schedules + overnight windows + snooze/resume + overlap detection (`ScheduleEvaluator` + `PlanScreen`), `B06` `UsageQuotaRepository` + daily app limits (`ProtectionScreen`), and 3 `ScheduleAndQuotaTest` cases. Ongoing notification (`F09`) pending. |
-| DA-08 Insights | P3 | I01–I03 | PLANNED | App usage, editable buckets, focus history, streaks and subject charts wired to real data. |
+| DA-08 Insights | P3 | I01–I03 | IMPLEMENTED | `InsightsCalculator` (streak days, 7-day trend, subject totals, category classification + user overrides), `ProgressScreen` 7-day bar chart, subject breakdown, `UsageStatsManager` screen-time + category reassignment, and 3 `InsightsCalculatorTest` cases. |
 | DA-09 More blocking adapters | P4 | B04, B05, B08, B13 | PLANNED | Verify Facebook and Snapchat separately, custom rules, inline coverage and supported multi-window behavior. Document any unavailable protection. |
 | DA-10 Channels and websites | P4 | B09–B11 | IMPLEMENTED | `YouTubeStudyConfig` + `YouTubeStudyEvaluator` (`B09`), `WebsitePolicyConfig` + `WebsitePolicyEvaluator` (`B10` adult/domain blocklist, `B11` Browser Study Mode allowlist for Chrome/Brave/Firefox/Samsung/Edge/Opera), DataStore persistence, `ProtectionScreen` UI, `BlockedShieldActivity` reasons, and 4 `StudyModeContractsTest` cases. |
 | DA-11 Study experience | P5 | F11, I04–I07 | IN PROGRESS | `I06` (4 study themes incl. Aurora Forest) & `I07` (6 on-device PCM focus sounds + volume/mute + `AudioManager` focus handoff + 2 `FocusSoundGeneratorTest` cases) implemented. Nudges (`F11`), widget (`I04`), stamps (`I05`) pending. |
@@ -70,6 +70,7 @@ Use `PLANNED`, `READY`, `IN PROGRESS`, `IMPLEMENTED`, `VERIFIED`, `BLOCKED`, `RE
 | BUILD-04 · 2026-12-08 | `app-debug.apk` (`6d3bc87d8c7598a2ea188a285721eea4868471b45fbc0bdf0c354f48325fed57`), `24066PC95I` | `./gradlew testDebugUnitTest assembleDebug --no-daemon` passed (45 tasks, 22/22 unit tests including 2 `FocusSoundGeneratorTest` cases) and installed on `24066PC95I`. | `app/build/test-results/testDebugUnitTest/TEST-*.xml` |
 | BUILD-05 · 2026-12-08 | `app-debug.apk` (`72eb2daa25b0164562e041eac6c1bf29adbfbc5503b7def560a85a0ef4d49c68`), `24066PC95I` | `./gradlew testDebugUnitTest assembleDebug --no-daemon` passed (45 tasks, 26/26 unit tests including 4 `StudyModeContractsTest` cases) and installed on `24066PC95I`. | `app/build/test-results/testDebugUnitTest/TEST-*.xml` |
 | BUILD-06 · 2026-12-08 | `app-debug.apk` (`d4e389b1e9bc0e5385e3c4a02f263f926ffba15b80f7d99084becf678f1c8764`), no device | `./gradlew testDebugUnitTest assembleDebug --no-daemon` passed (45 tasks, 29/29 unit tests including 3 `ScheduleAndQuotaTest` cases). `adb devices -l` empty at finish; device install pending reconnect. | `app/build/test-results/testDebugUnitTest/TEST-*.xml` |
+| BUILD-07 · 2026-12-08 | `app-debug.apk` (`57e7fa291cc7d20eb755382a85946be7ea0ec2de65231dcb0da8b69be8591d5b`), no device | `./gradlew testDebugUnitTest assembleDebug --no-daemon` passed (45 tasks, 32/32 unit tests including 3 `InsightsCalculatorTest` cases). | `app/build/test-results/testDebugUnitTest/TEST-*.xml` |
 
 ## Decisions and blockers
 

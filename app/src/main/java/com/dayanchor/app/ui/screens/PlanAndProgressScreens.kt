@@ -1,7 +1,9 @@
 package com.dayanchor.app.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -19,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -327,6 +330,8 @@ private fun formatWeekdays(days: Set<Int>): String {
 @Composable
 fun ProgressScreen(
     uiState: DayAnchorUiState,
+    onCycleAppCategory: (String) -> Unit,
+    onOpenUsageAccessSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val focusedMin = uiState.todayFocusedSeconds / 60
@@ -335,6 +340,7 @@ fun ProgressScreen(
     } else {
         0f
     }
+    val maxDayMin = (uiState.last7DaysFocus.maxOfOrNull { it.minutes } ?: 0).coerceAtLeast(30)
 
     Column(
         modifier = modifier
@@ -348,6 +354,7 @@ fun ProgressScreen(
             style = MaterialTheme.typography.headlineMedium,
         )
 
+        // Goal & Streak card (I03)
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -375,11 +382,186 @@ fun ProgressScreen(
                         .fillMaxWidth()
                         .height(8.dp),
                 )
-                Text(
-                    text = "Recorded shield events: ${uiState.recentBlockCount}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = "Study streak: ${uiState.streakDays} day(s)",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = "Shield events: ${uiState.recentBlockCount}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        // 7-day focus trend bar chart (I03)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(text = "Last 7 days", style = MaterialTheme.typography.titleMedium)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(110.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    uiState.last7DaysFocus.forEach { day ->
+                        val ratio = (day.minutes.toFloat() / maxDayMin.toFloat()).coerceIn(0.06f, 1f)
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Bottom,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                text = "${day.minutes}m",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Box(
+                                modifier = Modifier
+                                    .width(18.dp)
+                                    .height((60 * ratio).dp)
+                                    .background(
+                                        color = if (day.minutes > 0) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.surfaceVariant
+                                        },
+                                        shape = RoundedCornerShape(6.dp),
+                                    ),
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = day.shortLabel,
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Subject breakdown (I03)
+        if (uiState.subjectTotals.isNotEmpty()) {
+            Text(text = "By subject", style = MaterialTheme.typography.titleLarge)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    uiState.subjectTotals.forEach { item ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(text = item.subject, style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                text = "${item.minutes} min",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // App Screen Time & Categories (I01, I02)
+        Text(text = "Screen time & categories", style = MaterialTheme.typography.titleLarge)
+        if (!uiState.protectionHealth.usageAccessEnabled) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = "Usage access unavailable",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        text = "Grant Android Usage access to view real daily screen time and Productive / Distracting / Other app breakdowns.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedButton(
+                        onClick = onOpenUsageAccessSettings,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Open Usage access settings")
+                    }
+                }
+            }
+        } else {
+            val breakdown = uiState.categoryBreakdown
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = "Productive ${breakdown.productiveMinutes}m · Distracting ${breakdown.distractingMinutes}m · Other ${breakdown.otherMinutes}m",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    if (uiState.appUsageList.isEmpty()) {
+                        Text(
+                            text = "No foreground app usage recorded yet today.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        uiState.appUsageList.forEach { app ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(text = app.appLabel, style = MaterialTheme.typography.bodyLarge)
+                                    Text(
+                                        text = "${app.minutesToday}m today",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                AssistChip(
+                                    onClick = { onCycleAppCategory(app.packageName) },
+                                    label = { Text(app.category.label) },
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 

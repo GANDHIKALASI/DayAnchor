@@ -18,6 +18,7 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.dayanchor.app.domain.insights.AppCategory
 import com.dayanchor.app.domain.media.StudyAppearancePrefs
 import com.dayanchor.app.domain.policy.FocusMode
 import com.dayanchor.app.domain.policy.FocusSchedule
@@ -82,6 +83,9 @@ interface FocusHistoryDao {
 
     @Query("SELECT * FROM focus_history ORDER BY completedAtEpochMs DESC LIMIT :limit")
     fun observeRecent(limit: Int = 50): Flow<List<FocusHistoryEntity>>
+
+    @Query("SELECT * FROM focus_history ORDER BY completedAtEpochMs DESC")
+    fun observeAll(): Flow<List<FocusHistoryEntity>>
 
     @Query("SELECT COALESCE(SUM(durationSec), 0) FROM focus_history WHERE localDateKey = :dateKey")
     fun observeTotalSecondsForDate(dateKey: String): Flow<Int>
@@ -149,6 +153,7 @@ class LocalStateStore(private val context: Context) {
     private val keyYouTubeStudyConfig = stringPreferencesKey("youtube_study_config_json")
     private val keyWebsitePolicyConfig = stringPreferencesKey("website_policy_config_json")
     private val keySchedules = stringPreferencesKey("focus_schedules_json")
+    private val keyCategoryOverrides = stringPreferencesKey("app_category_overrides_json")
 
     val ruleSnapshot: Flow<RuleSnapshot> = context.dayAnchorDataStore.data.map { prefs ->
         val raw = prefs[keyRuleSnapshot]
@@ -226,6 +231,15 @@ class LocalStateStore(private val context: Context) {
         }
     }
 
+    val appCategoryOverrides: Flow<Map<String, AppCategory>> = context.dayAnchorDataStore.data.map { prefs ->
+        val raw = prefs[keyCategoryOverrides]
+        if (raw != null) {
+            runCatching { json.decodeFromString<Map<String, AppCategory>>(raw) }.getOrElse { emptyMap() }
+        } else {
+            emptyMap()
+        }
+    }
+
     suspend fun saveRuleSnapshot(snapshot: RuleSnapshot) {
         context.dayAnchorDataStore.edit { prefs ->
             prefs[keyRuleSnapshot] = json.encodeToString(snapshot)
@@ -277,6 +291,12 @@ class LocalStateStore(private val context: Context) {
     suspend fun saveSchedules(schedules: List<FocusSchedule>) {
         context.dayAnchorDataStore.edit { prefs ->
             prefs[keySchedules] = json.encodeToString(schedules)
+        }
+    }
+
+    suspend fun saveAppCategoryOverrides(overrides: Map<String, AppCategory>) {
+        context.dayAnchorDataStore.edit { prefs ->
+            prefs[keyCategoryOverrides] = json.encodeToString(overrides)
         }
     }
 
