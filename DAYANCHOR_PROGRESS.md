@@ -7,15 +7,15 @@ Updated 6 December 2026. Keep this file at the repository root and update it whe
 | Field | Current value |
 |---|---|
 | Project | DayAnchor clean-slate Android rebuild |
-| Active phase | P0 implemented (build + contracts + initial UI). P1 blocking proof (`DA-03`–`DA-05`) is next. |
-| Clean rebuild status | `DA-01` Foundation and `DA-02` initial UI surfaces implemented, compiled, and unit-tested (`app-debug.apk` built; 6/6 `PolicyEvaluatorTest` cases pass). |
+| Active phase | P1 in progress (`DA-03` implemented; `DA-04`/`DA-05` & device gate A01–A10 next). |
+| Clean rebuild status | `DA-01` Foundation and `DA-03` Rule engine implemented & unit-tested (`app-debug.apk` built; 11/11 unit tests pass across `PolicyEvaluatorTest` and `ProtectionHealthTest`). `DA-02` UI compiled with live `ProtectionScreen` app picker & health card. |
 | Existing baseline | Old v0.2 prototype compiled into a signed debug APK. The user rejected its UI and reported that the blocking controls did not actually work in use. |
 | Prior evidence | Old APK signature verified. REA identified the compiled blocking methods, and rule-level and dashboard smoke checks passed. These checks establish packaging and isolated behavior only. |
 | Important evidence gap | No reproducible Instagram or YouTube handset run from the prior workspace. Exact failure reproduction, Android version, social app versions, timestamps and logs remain to collect. |
 | Prototype disposition | Archive as historical reference. A fresh UI direction and working protection path are required. |
-| Current owner and branch | `feat/da-01-02-foundation-design` (from `main` @ `cebc453`) |
+| Current owner and branch | `feat/da-03-rule-engine` (from `feat/da-01-02-foundation-design` @ `332923e`) |
 | Device and tool availability | OpenJDK 21.0.13, Gradle 8.13 wrapper, AGP 8.7.3, Kotlin 2.0.21, Android SDK (`compileSdk 36`, `targetSdk 35`, `minSdk 26`). No ADB device or emulator connected in this session (`adb devices -l` empty). |
-| Immediate next action | Claim `DA-03` (AccessibilityService binding, installed-app picker, live health sync, and whole-app shield), then connect Gandhi's Xiaomi phone to run `DA-04`/`DA-05` and A01–A10. |
+| Immediate next action | Connect Gandhi's Xiaomi phone via ADB to verify `DA-03` (`A06`, `A07`) and `DA-02` screenshots, or proceed with `DA-04` (Instagram adapter) and `DA-05` (YouTube adapter) against real device UI trees. |
 
 ## Work queue
 
@@ -25,7 +25,7 @@ All statuses below refer to the **new build**. Historical v0.2 checks do not car
 |---|---|---|---|---|
 | DA-01 Foundation | P0 | Cross-cutting | IMPLEMENTED | Reproducible Gradle 8.13 / Kotlin 2.0.21 / Compose BOM 2024.12.01 build, `PolicyContracts` + `PolicyEvaluator` + 6 unit tests, Room (`BlockEventEntity`) + DataStore (`LocalStateStore`). |
 | DA-02 Design system | P0–P2 | Cross-cutting | IN PROGRESS | Original Material 3 light/dark theme, launcher icon, and Today / Active Focus / Protection / Plan / Progress surfaces implemented and compiled. Needs real-device visual review & screenshot capture (compact/large, dark/light, TalkBack, large font). |
-| DA-03 Rule engine | P1 | B01, B05, B12, S04 | NEXT | Durable policy, app picker, live permission/service health, rule-revision acknowledgement and whole-app enforcement. |
+| DA-03 Rule engine | P1 | B01, B05, B12, S04 | IMPLEMENTED | `DayAnchorAccessibilityService`, `ProtectionRuntime` rule-revision sync, `BlockedShieldActivity`, `InstalledAppsRepository` + searchable app picker, live health card, local history clear (`S04`), and 5 `ProtectionHealthTest` unit tests. Needs device verification (`A06`, `A07`). |
 | DA-04 Instagram | P1 | B02 | NEXT | Test ordinary feed and DMs as controls, then Reels from the tab, profile, Home and a DM. Capture actual Back destination and leave chat typing available. |
 | DA-05 YouTube | P1 | B03 | NEXT | Test normal search, regular playback and playlists, then Shorts from tab, Home shelf, search and links. Record the return destination. |
 | DA-06 Timers and onboarding | P2 | F01–F05, F10 | PLANNED | Countdown, stopwatch, sessions, Pomodoro, subjects, study goals, and resumable onboarding. |
@@ -64,6 +64,7 @@ Use `PLANNED`, `READY`, `IN PROGRESS`, `IMPLEMENTED`, `VERIFIED`, `BLOCKED`, `RE
 | HIST-02 · 2026-12-06 | Old DayAnchor v0.2. User device details unknown. | User rejected the UI and reported the feature controls did not work. Treat the issue as open and obtain reproduction details for diagnosis. | User feedback |
 | PLAN-01 · 2026-12-06 | Clean rebuild | Planning documents created. New app source, build and phone checks are pending. | Master prompt and this file |
 | BUILD-01 · 2026-12-06 | `app-debug.apk` (`c566891a17ecc96616052ae52aec087354981cd6541f7934d19b0d8e4db2c292`), no device | `./gradlew testDebugUnitTest assembleDebug --no-daemon` passed (45 tasks, 6/6 `PolicyEvaluatorTest` passed). Runtime device checks pending. | `app/build/test-results/testDebugUnitTest/TEST-com.dayanchor.app.domain.policy.PolicyEvaluatorTest.xml` |
+| BUILD-02 · 2026-12-08 | `app-debug.apk` (`042647e11ad381074deb2a40e98ef62d663bc276c8eb5f24fe2d2d649e159c06`), no device | `./gradlew testDebugUnitTest assembleDebug --no-daemon` passed (45 tasks, 6/6 `PolicyEvaluatorTest` + 5/5 `ProtectionHealthTest` passed). Runtime device checks (`A06`, `A07`) pending. | `app/build/test-results/testDebugUnitTest/TEST-*.xml` |
 
 ## Decisions and blockers
 
@@ -120,3 +121,23 @@ Append one entry per work session, including interrupted sessions. Keep **Curren
 - Evidence references and checks still pending: `DA-02` device screenshots (light/dark, compact/large, TalkBack, large text) and `DA-03`–`DA-05` + A01–A10 remain pending until a device/emulator is connected.
 - Blocker and recovery attempts: `BLK-01` (no physical handset or emulator available in this environment).
 - Next exact action and required environment: Claim `DA-03` on a new branch from `feat/da-01-02-foundation-design` (or after merging PR) to implement the AccessibilityService binding, installed-app picker, and whole-app shield, then connect Gandhi's Xiaomi phone via ADB to run A01–A10.
+
+### 2026-12-08 08:28 IST · Antigravity
+
+- Package and feature IDs: `DA-03` (P1 Rule engine: `B01`, `B05`, `B12`, `S04`)
+- Branch/worktree and base commit: `feat/da-03-rule-engine` based on `feat/da-01-02-foundation-design` (`332923e`)
+- Current commit or exact uncommitted files: Updating `DAYANCHOR_PROGRESS.md` alongside the `DA-03` commit.
+- Status before and after: `DA-03` `NEXT` -> `IMPLEMENTED` (runtime device checks `A06` and `A07` pending).
+- Changes and decisions:
+  - Implemented `ProtectionRuntime` and pure `computeProtectionHealth()` in `PolicyContracts`/`ProtectionRuntime.kt` so UI switches and saved preferences remain visibly distinct from Accessibility permission and live service binding.
+  - Implemented `DayAnchorAccessibilityService` (`res/xml/dayanchor_accessibility_config.xml`, `AndroidManifest.xml`) collecting `ruleSnapshot` + live `focusSession`, acknowledging `AppliedPolicy(acknowledgedRevision)`, rate-limiting whole-app shields (`800ms` cooldown), logging redacted `BlockEventEntity` rows, and launching `BlockedShieldActivity`.
+  - Added `InstalledAppsRepository` (`<queries>` launcher intent) and updated `MainViewModel` + `ProtectionScreen` with searchable whole-app picker sheet, scope cycling (`ALWAYS_ON`, `TIMED_FOCUS`, `SCHEDULED`), rule removal, Usage Access status/recovery button, and `clearBlockHistory()` (`S04`).
+  - Added `ProtectionHealthTest.kt` (5 unit tests).
+- Build/test commands and results:
+  - `./gradlew testDebugUnitTest assembleDebug --no-daemon`: `BUILD SUCCESSFUL` (45 tasks).
+  - `PolicyEvaluatorTest`: 6/6 passed; `ProtectionHealthTest`: 5/5 passed (0 skipped, 0 failures).
+  - Debug APK SHA-256: `042647e11ad381074deb2a40e98ef62d663bc276c8eb5f24fe2d2d649e159c06`.
+- Device model, OS and app versions if relevant: None connected (`adb devices -l` empty).
+- Evidence references and checks still pending: Real-device verification of `A06` (timed whole-app block & unlock) and `A07` (Accessibility grant/revoke recovery) plus `DA-02` screenshots and `DA-04`/`DA-05` (`A01`–`A05`, `A08`–`A10`).
+- Blocker and recovery attempts: `BLK-01` (no physical handset or emulator connected in this environment).
+- Next exact action and required environment: Connect Gandhi's Xiaomi phone via ADB to verify `A06`/`A07` and capture `DA-02` screenshots, or implement `DA-04` (Instagram viewer adapter) and `DA-05` (YouTube viewer adapter) against real device view hierarchies.
