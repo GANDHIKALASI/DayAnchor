@@ -31,6 +31,8 @@ import com.dayanchor.app.domain.policy.RuleKind
 import com.dayanchor.app.domain.policy.RuleScope
 import com.dayanchor.app.domain.policy.RuleSnapshot
 import com.dayanchor.app.domain.policy.ServiceRuntimeState
+import com.dayanchor.app.domain.policy.WebsitePolicyConfig
+import com.dayanchor.app.domain.policy.YouTubeStudyConfig
 import com.dayanchor.app.domain.policy.computeProtectionHealth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -64,6 +66,8 @@ data class DayAnchorUiState(
     val focusHistory: List<FocusHistoryEntity> = emptyList(),
     val installedApps: List<InstalledAppInfo> = emptyList(),
     val appearancePrefs: StudyAppearancePrefs = StudyAppearancePrefs(),
+    val youtubeStudyConfig: YouTubeStudyConfig = YouTubeStudyConfig(),
+    val websitePolicyConfig: WebsitePolicyConfig = WebsitePolicyConfig(),
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -96,14 +100,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         TimerSelections(mode, durationMin, subject, strict, pomoConfig)
     }
 
+    private val studyAndWebFlow = combine(
+        store.youtubeStudyConfig,
+        store.websitePolicyConfig,
+    ) { ytStudy, webPolicy ->
+        ytStudy to webPolicy
+    }
+
     private val progressDataFlow = combine(
         store.subjects,
         store.dailyGoalMinutes,
         focusHistoryDao.observeTotalSecondsForDate(todayKey),
         focusHistoryDao.observeRecent(20),
         store.appearancePrefs,
-    ) { subjects, goalMin, todaySec, history, appearance ->
-        ProgressData(subjects, goalMin, todaySec, history, appearance)
+        studyAndWebFlow,
+    ) { values ->
+        @Suppress("UNCHECKED_CAST")
+        val subjects = values[0] as List<String>
+        val goalMin = values[1] as Int
+        val todaySec = values[2] as Int
+        @Suppress("UNCHECKED_CAST")
+        val history = values[3] as List<FocusHistoryEntity>
+        val appearance = values[4] as StudyAppearancePrefs
+        @Suppress("UNCHECKED_CAST")
+        val studyAndWeb = values[5] as Pair<YouTubeStudyConfig, WebsitePolicyConfig>
+        ProgressData(subjects, goalMin, todaySec, history, appearance, studyAndWeb.first, studyAndWeb.second)
     }
 
     val uiState: StateFlow<DayAnchorUiState> = combine(
@@ -154,6 +175,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             focusHistory = progress.history,
             installedApps = apps,
             appearancePrefs = progress.appearancePrefs,
+            youtubeStudyConfig = progress.youtubeStudyConfig,
+            websitePolicyConfig = progress.websitePolicyConfig,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -240,6 +263,84 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val current = uiState.value.appearancePrefs
         viewModelScope.launch {
             store.saveAppearancePrefs(current.copy(soundMuted = !current.soundMuted))
+        }
+    }
+
+    fun toggleYouTubeStudyMode(enabled: Boolean) {
+        if (uiState.value.session.isStrictLockedNow) return
+        val current = uiState.value.youtubeStudyConfig
+        viewModelScope.launch {
+            store.saveYouTubeStudyConfig(current.copy(enabled = enabled))
+        }
+    }
+
+    fun addYouTubeStudyChannel(channel: String) {
+        val trimmed = channel.trim()
+        if (trimmed.isEmpty()) return
+        val current = uiState.value.youtubeStudyConfig
+        if (current.allowedChannels.any { it.equals(trimmed, ignoreCase = true) }) return
+        viewModelScope.launch {
+            store.saveYouTubeStudyConfig(current.copy(allowedChannels = current.allowedChannels + trimmed))
+        }
+    }
+
+    fun removeYouTubeStudyChannel(channel: String) {
+        if (uiState.value.session.isStrictLockedNow) return
+        val current = uiState.value.youtubeStudyConfig
+        viewModelScope.launch {
+            store.saveYouTubeStudyConfig(current.copy(allowedChannels = current.allowedChannels - channel))
+        }
+    }
+
+    fun toggleAdultSiteBlocking(enabled: Boolean) {
+        if (uiState.value.session.isStrictLockedNow) return
+        val current = uiState.value.websitePolicyConfig
+        viewModelScope.launch {
+            store.saveWebsitePolicyConfig(current.copy(blockAdultSites = enabled))
+        }
+    }
+
+    fun toggleBrowserStudyMode(enabled: Boolean) {
+        if (uiState.value.session.isStrictLockedNow) return
+        val current = uiState.value.websitePolicyConfig
+        viewModelScope.launch {
+            store.saveWebsitePolicyConfig(current.copy(browserStudyModeEnabled = enabled))
+        }
+    }
+
+    fun addBlockedDomain(domain: String) {
+        val clean = domain.trim().lowercase().removePrefix("https://").removePrefix("http://").substringBefore('/')
+        if (clean.isEmpty() || !clean.contains('.')) return
+        val current = uiState.value.websitePolicyConfig
+        if (clean in current.blockedDomains) return
+        viewModelScope.launch {
+            store.saveWebsitePolicyConfig(current.copy(blockedDomains = current.blockedDomains + clean))
+        }
+    }
+
+    fun removeBlockedDomain(domain: String) {
+        if (uiState.value.session.isStrictLockedNow) return
+        val current = uiState.value.websitePolicyConfig
+        viewModelScope.launch {
+            store.saveWebsitePolicyConfig(current.copy(blockedDomains = current.blockedDomains - domain))
+        }
+    }
+
+    fun addStudyDomain(domain: String) {
+        val clean = domain.trim().lowercase().removePrefix("https://").removePrefix("http://").substringBefore('/')
+        if (clean.isEmpty() || !clean.contains('.')) return
+        val current = uiState.value.websitePolicyConfig
+        if (clean in current.allowedStudyDomains) return
+        viewModelScope.launch {
+            store.saveWebsitePolicyConfig(current.copy(allowedStudyDomains = current.allowedStudyDomains + clean))
+        }
+    }
+
+    fun removeStudyDomain(domain: String) {
+        if (uiState.value.session.isStrictLockedNow) return
+        val current = uiState.value.websitePolicyConfig
+        viewModelScope.launch {
+            store.saveWebsitePolicyConfig(current.copy(allowedStudyDomains = current.allowedStudyDomains - domain))
         }
     }
 
@@ -513,5 +614,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val todayFocusedSeconds: Int,
         val history: List<FocusHistoryEntity>,
         val appearancePrefs: StudyAppearancePrefs,
+        val youtubeStudyConfig: YouTubeStudyConfig,
+        val websitePolicyConfig: WebsitePolicyConfig,
     )
 }

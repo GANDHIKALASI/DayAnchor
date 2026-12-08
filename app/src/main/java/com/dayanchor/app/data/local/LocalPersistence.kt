@@ -27,6 +27,8 @@ import com.dayanchor.app.domain.policy.Rule
 import com.dayanchor.app.domain.policy.RuleKind
 import com.dayanchor.app.domain.policy.RuleScope
 import com.dayanchor.app.domain.policy.RuleSnapshot
+import com.dayanchor.app.domain.policy.WebsitePolicyConfig
+import com.dayanchor.app.domain.policy.YouTubeStudyConfig
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
@@ -143,6 +145,8 @@ class LocalStateStore(private val context: Context) {
     private val keySubjects = stringPreferencesKey("subjects_json")
     private val keyDailyGoalMinutes = intPreferencesKey("daily_goal_minutes")
     private val keyAppearancePrefs = stringPreferencesKey("appearance_prefs_json")
+    private val keyYouTubeStudyConfig = stringPreferencesKey("youtube_study_config_json")
+    private val keyWebsitePolicyConfig = stringPreferencesKey("website_policy_config_json")
 
     val ruleSnapshot: Flow<RuleSnapshot> = context.dayAnchorDataStore.data.map { prefs ->
         val raw = prefs[keyRuleSnapshot]
@@ -193,6 +197,24 @@ class LocalStateStore(private val context: Context) {
         }
     }
 
+    val youtubeStudyConfig: Flow<YouTubeStudyConfig> = context.dayAnchorDataStore.data.map { prefs ->
+        val raw = prefs[keyYouTubeStudyConfig]
+        if (raw != null) {
+            runCatching { json.decodeFromString<YouTubeStudyConfig>(raw) }.getOrElse { YouTubeStudyConfig() }
+        } else {
+            YouTubeStudyConfig()
+        }
+    }
+
+    val websitePolicyConfig: Flow<WebsitePolicyConfig> = context.dayAnchorDataStore.data.map { prefs ->
+        val raw = prefs[keyWebsitePolicyConfig]
+        if (raw != null) {
+            runCatching { json.decodeFromString<WebsitePolicyConfig>(raw) }.getOrElse { WebsitePolicyConfig() }
+        } else {
+            WebsitePolicyConfig()
+        }
+    }
+
     suspend fun saveRuleSnapshot(snapshot: RuleSnapshot) {
         context.dayAnchorDataStore.edit { prefs ->
             prefs[keyRuleSnapshot] = json.encodeToString(snapshot)
@@ -226,6 +248,18 @@ class LocalStateStore(private val context: Context) {
     suspend fun saveAppearancePrefs(prefsModel: StudyAppearancePrefs) {
         context.dayAnchorDataStore.edit { prefs ->
             prefs[keyAppearancePrefs] = json.encodeToString(prefsModel)
+        }
+    }
+
+    suspend fun saveYouTubeStudyConfig(config: YouTubeStudyConfig) {
+        context.dayAnchorDataStore.edit { prefs ->
+            prefs[keyYouTubeStudyConfig] = json.encodeToString(config)
+        }
+    }
+
+    suspend fun saveWebsitePolicyConfig(config: WebsitePolicyConfig) {
+        context.dayAnchorDataStore.edit { prefs ->
+            prefs[keyWebsitePolicyConfig] = json.encodeToString(config)
         }
     }
 
