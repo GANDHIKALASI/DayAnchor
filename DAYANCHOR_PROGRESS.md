@@ -75,6 +75,7 @@ Use `PLANNED`, `READY`, `IN PROGRESS`, `IMPLEMENTED`, `VERIFIED`, `BLOCKED`, `RE
 | DEVICE-02 · 2026-12-08 | `24066PC95I` (Android 16), `app-debug.apk` (`f5437ce...`) | Installed `DA-01`–`DA-13` build on `24066PC95I`. Verified Today (`Countdown`/`Stopwatch`/`Pomodoro` + `Strict Mode`), `Aurora Forest` + `Soft Rain` playback, `Plan`, and `Progress` UI. | `docs/screenshots/today_v2_light.png`, `plan_light.png`, `progress_light.png` |
 | BUILD-09 · 2026-12-08 | `app-debug.apk` (built & installed), `24066PC95I` | `./gradlew testDebugUnitTest assembleDebug --no-daemon` passed (45 tasks, 35/35 unit tests including `OnboardingModelsTest`) and installed on `24066PC95I`. | `app/build/test-results/testDebugUnitTest/TEST-*.xml` |
 | BUILD-10 · 2026-12-08 | `app-debug.apk` (built & installed), `24066PC95I` | `./gradlew testDebugUnitTest assembleDebug --no-daemon` passed (45 tasks, 35/35 unit tests) with `DayAnchorWidgetProvider`, `StudyStampEntity` (`MIGRATION_2_3`), and Companion nudges installed on `24066PC95I`. | `app/build/test-results/testDebugUnitTest/TEST-*.xml` |
+| DEVICE-03 · 2026-12-08 | `24066PC95I` (Android 16), YT `21.47.483`, IG `457.0.0.55.73` | Verified live toggle round-trip: YouTube rule ON (`rev=24`/`rev=26`) auto-closed Shorts (`youtube_shorts_viewer`) back to Home; YouTube rule OFF (`rev=25`, `rules=1`) kept `reel_watch_fragment_root` open. Instagram rule ON (`rev=26`) auto-closed Reels back to `feed_tab`. | `logcat -s DayAnchorA11y` & `dumpsys activity top` |
 
 ## Decisions and blockers
 
