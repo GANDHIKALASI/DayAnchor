@@ -87,6 +87,14 @@ class BlockedShieldActivity : ComponentActivity() {
                                 val reasonText = when (reasonCodeState) {
                                     "DAILY_LIMIT_EXHAUSTED" ->
                                         "You reached your daily limit for $appLabelState."
+                                    "ADULT_SITE_BLOCKED" ->
+                                        "$appLabelState is blocked by DayAnchor adult-site filtering."
+                                    "WEBSITE_BLOCKED" ->
+                                        "$appLabelState is on your blocked websites list."
+                                    "STUDY_ALLOWLIST_ONLY" ->
+                                        "$appLabelState is not in your Browser Study Mode allowlist."
+                                    "YOUTUBE_STUDY_CHANNEL_BLOCKED" ->
+                                        "This channel is not in your YouTube Study Mode allowlist."
                                     else ->
                                         "Whole-app blocking is active for $appLabelState."
                                 }

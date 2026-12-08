@@ -20,8 +20,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -64,6 +66,15 @@ fun ProtectionScreen(
     onAddWholeAppRule: (InstalledAppInfo, RuleScope) -> Unit,
     onRemoveRule: (String) -> Unit,
     onClearBlockHistory: () -> Unit,
+    onToggleYouTubeStudyMode: (Boolean) -> Unit,
+    onAddYouTubeChannel: (String) -> Unit,
+    onRemoveYouTubeChannel: (String) -> Unit,
+    onToggleAdultSiteBlocking: (Boolean) -> Unit,
+    onToggleBrowserStudyMode: (Boolean) -> Unit,
+    onAddBlockedDomain: (String) -> Unit,
+    onRemoveBlockedDomain: (String) -> Unit,
+    onAddStudyDomain: (String) -> Unit,
+    onRemoveStudyDomain: (String) -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
     onOpenUsageAccessSettings: () -> Unit,
     modifier: Modifier = Modifier,
@@ -73,6 +84,9 @@ fun ProtectionScreen(
     val strictLocked = uiState.session.isStrictLockedNow
 
     var showAppPicker by remember { mutableStateOf(false) }
+    var showAddChannelDialog by remember { mutableStateOf(false) }
+    var showAddBlockedDomainDialog by remember { mutableStateOf(false) }
+    var showAddStudyDomainDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -252,6 +266,180 @@ fun ProtectionScreen(
                 )
             }
         }
+
+        // B09: YouTube Study Mode section
+        Text(
+            text = "YouTube Study Mode",
+            style = MaterialTheme.typography.titleLarge,
+        )
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(text = "Study channels allowlist", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = "Keeps Shorts closed and blocks videos from channels outside your study list.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = uiState.youtubeStudyConfig.enabled,
+                        enabled = !strictLocked,
+                        onCheckedChange = onToggleYouTubeStudyMode,
+                        modifier = Modifier.semantics {
+                            contentDescription = "Toggle YouTube Study Mode"
+                        },
+                    )
+                }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    uiState.youtubeStudyConfig.allowedChannels.forEach { channel ->
+                        AssistChip(
+                            onClick = { if (!strictLocked) onRemoveYouTubeChannel(channel) },
+                            label = { Text(channel) },
+                            trailingIcon = {
+                                Icon(
+                                    Icons.Outlined.Close,
+                                    contentDescription = "Remove $channel",
+                                )
+                            },
+                        )
+                    }
+                    AssistChip(
+                        onClick = { showAddChannelDialog = true },
+                        leadingIcon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                        label = { Text("Add channel") },
+                    )
+                }
+            }
+        }
+
+        // B10 & B11: Website Blocking & Browser Study Mode section
+        Text(
+            text = "Study sites & Websites",
+            style = MaterialTheme.typography.titleLarge,
+        )
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = "Supports Chrome, Brave, Firefox, Samsung Internet, Edge, and Opera via on-device URL bar checks (no traffic interception).",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(text = "Adult-site filtering", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = "Blocks known adult domains in supported browsers.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = uiState.websitePolicyConfig.blockAdultSites,
+                        enabled = !strictLocked,
+                        onCheckedChange = onToggleAdultSiteBlocking,
+                        modifier = Modifier.semantics {
+                            contentDescription = "Toggle adult site filtering"
+                        },
+                    )
+                }
+
+                HorizontalDivider()
+
+                Text(text = "Blocked domains", style = MaterialTheme.typography.titleMedium)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    uiState.websitePolicyConfig.blockedDomains.forEach { domain ->
+                        AssistChip(
+                            onClick = { if (!strictLocked) onRemoveBlockedDomain(domain) },
+                            label = { Text(domain) },
+                            trailingIcon = {
+                                Icon(Icons.Outlined.Close, contentDescription = "Remove $domain")
+                            },
+                        )
+                    }
+                    AssistChip(
+                        onClick = { showAddBlockedDomainDialog = true },
+                        leadingIcon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                        label = { Text("Block site") },
+                    )
+                }
+
+                HorizontalDivider()
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(text = "Browser Study Mode", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = "Allow only your study domains in supported browsers.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = uiState.websitePolicyConfig.browserStudyModeEnabled,
+                        enabled = !strictLocked,
+                        onCheckedChange = onToggleBrowserStudyMode,
+                        modifier = Modifier.semantics {
+                            contentDescription = "Toggle Browser Study Mode"
+                        },
+                    )
+                }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    uiState.websitePolicyConfig.allowedStudyDomains.forEach { domain ->
+                        AssistChip(
+                            onClick = { if (!strictLocked) onRemoveStudyDomain(domain) },
+                            label = { Text(domain) },
+                            trailingIcon = {
+                                Icon(Icons.Outlined.Close, contentDescription = "Remove $domain")
+                            },
+                        )
+                    }
+                    AssistChip(
+                        onClick = { showAddStudyDomainDialog = true },
+                        leadingIcon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                        label = { Text("Allow site") },
+                    )
+                }
+            }
+        }
     }
 
     if (showAppPicker) {
@@ -329,6 +517,72 @@ fun ProtectionScreen(
             }
         }
     }
+
+    if (showAddChannelDialog) {
+        TextInputDialog(
+            title = "Add study channel",
+            placeholder = "e.g. MIT OpenCourseWare",
+            onConfirm = {
+                onAddYouTubeChannel(it)
+                showAddChannelDialog = false
+            },
+            onDismiss = { showAddChannelDialog = false },
+        )
+    }
+    if (showAddBlockedDomainDialog) {
+        TextInputDialog(
+            title = "Block website domain",
+            placeholder = "e.g. reddit.com",
+            onConfirm = {
+                onAddBlockedDomain(it)
+                showAddBlockedDomainDialog = false
+            },
+            onDismiss = { showAddBlockedDomainDialog = false },
+        )
+    }
+    if (showAddStudyDomainDialog) {
+        TextInputDialog(
+            title = "Allow study domain",
+            placeholder = "e.g. wikipedia.org",
+            onConfirm = {
+                onAddStudyDomain(it)
+                showAddStudyDomainDialog = false
+            },
+            onDismiss = { showAddStudyDomainDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun TextInputDialog(
+    title: String,
+    placeholder: String,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var input by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                value = input,
+                onValueChange = { input = it },
+                singleLine = true,
+                placeholder = { Text(placeholder) },
+            )
+        },
+        confirmButton = {
+            Button(onClick = { onConfirm(input) }) {
+                Text("Save")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        },
+    )
 }
 
 @Composable

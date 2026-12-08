@@ -14,6 +14,11 @@ import com.dayanchor.app.domain.policy.PolicyEvaluator
 import com.dayanchor.app.domain.policy.ProtectionRuntime
 import com.dayanchor.app.domain.policy.RuleKind
 import com.dayanchor.app.domain.policy.RuleSnapshot
+import com.dayanchor.app.domain.policy.WebsiteDecision
+import com.dayanchor.app.domain.policy.WebsitePolicyConfig
+import com.dayanchor.app.domain.policy.WebsitePolicyEvaluator
+import com.dayanchor.app.domain.policy.YouTubeStudyConfig
+import com.dayanchor.app.domain.policy.YouTubeStudyEvaluator
 import com.dayanchor.app.service.adapters.AccessibilityViewerDetector
 import com.dayanchor.app.service.adapters.InstagramViewerAdapter
 import com.dayanchor.app.service.adapters.YouTubeViewerAdapter
@@ -43,6 +48,12 @@ class DayAnchorAccessibilityService : AccessibilityService() {
     @Volatile
     private var remainingFocusSeconds: Int? = null
 
+    @Volatile
+    private var youtubeStudyConfig: YouTubeStudyConfig = YouTubeStudyConfig()
+
+    @Volatile
+    private var websitePolicyConfig: WebsitePolicyConfig = WebsitePolicyConfig()
+
     private val lastShieldAtMsByPackage = ConcurrentHashMap<String, Long>()
     private val lastCloseViewerAtMsByPackage = ConcurrentHashMap<String, Long>()
 
@@ -56,7 +67,11 @@ class DayAnchorAccessibilityService : AccessibilityService() {
             combine(
                 app.stateStore.ruleSnapshot,
                 app.stateStore.focusSession,
-            ) { snapshot, session ->
+                app.stateStore.youtubeStudyConfig,
+                app.stateStore.websitePolicyConfig,
+            ) { snapshot, session, ytStudy, webPolicy ->
+                youtubeStudyConfig = ytStudy
+                websitePolicyConfig = webPolicy
                 val focusActive = session.isFocusProtectionActive
                 val remaining = if (focusActive && session.plannedDurationSec > 0) {
                     (session.plannedDurationSec - session.elapsedSec).coerceAtLeast(0)
@@ -112,8 +127,113 @@ class DayAnchorAccessibilityService : AccessibilityService() {
                 Log.i(TAG, "CloseViewer pkg=$packageName viewer=${decision.viewerId}")
                 handleCloseViewer(decision, nowMs)
             }
-            is PermitOrBlock.Permit -> Unit
+            is PermitOrBlock.Permit -> {
+                evaluateStudyAndWebsitePolicies(packageName, nowMs)
+            }
         }
+    }
+
+    private fun evaluateStudyAndWebsitePolicies(packageName: String, nowMs: Long) {
+        if (packageName in SUPPORTED_BROWSER_PACKAGES) {
+            val webCfg = websitePolicyConfig
+            val hasActiveWebPolicy = webCfg.blockAdultSites ||
+                webCfg.blockedDomains.isNotEmpty() ||
+                webCfg.browserStudyModeEnabled
+            if (!hasActiveWebPolicy) return
+
+            val root = rootInActiveWindow ?: return
+            if (root.packageName?.toString() != packageName) return
+            val urlText = extractBrowserUrlText(root) ?: return
+            when (val webDecision = WebsitePolicyEvaluator.evaluate(webCfg, urlText)) {
+                is WebsiteDecision.Block -> {
+                    launchShield(
+                        packageName = packageName,
+                        appLabel = webDecision.domain,
+                        reasonCode = webDecision.reasonCode,
+                        nowMs = nowMs,
+                    )
+                }
+                WebsiteDecision.Permit -> Unit
+            }
+            return
+        }
+
+        if (packageName == YouTubeViewerAdapter.PACKAGE_NAME && youtubeStudyConfig.enabled) {
+            val root = rootInActiveWindow ?: return
+            if (root.packageName?.toString() != packageName) return
+            val watchNodes = root.findAccessibilityNodeInfosByViewId("com.google.android.youtube:id/watch_player")
+            val watchingVideo = watchNodes?.any { it.isVisibleToUser } == true
+            if (watchingVideo) {
+                val channelName = extractYouTubeChannelName(root)
+                if (channelName != null && !YouTubeStudyEvaluator.isChannelAllowed(youtubeStudyConfig, channelName)) {
+                    launchShield(
+                        packageName = packageName,
+                        appLabel = channelName,
+                        reasonCode = "YOUTUBE_STUDY_CHANNEL_BLOCKED",
+                        nowMs = nowMs,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun extractBrowserUrlText(root: android.view.accessibility.AccessibilityNodeInfo): String? {
+        for (urlBarId in BROWSER_URL_BAR_IDS) {
+            val nodes = root.findAccessibilityNodeInfosByViewId(urlBarId) ?: continue
+            val node = nodes.firstOrNull { it.isVisibleToUser && !it.isFocused } ?: continue
+            val text = node.text?.toString()?.trim()
+            if (!text.isNullOrEmpty()) return text
+        }
+        return null
+    }
+
+    private fun extractYouTubeChannelName(root: android.view.accessibility.AccessibilityNodeInfo): String? {
+        for (id in YOUTUBE_CHANNEL_IDS) {
+            val nodes = root.findAccessibilityNodeInfosByViewId(id) ?: continue
+            val text = nodes.firstOrNull { it.isVisibleToUser }?.text?.toString()?.trim()
+            if (!text.isNullOrEmpty()) return text
+        }
+        return null
+    }
+
+    private fun launchShield(
+        packageName: String,
+        appLabel: String,
+        reasonCode: String,
+        nowMs: Long,
+    ) {
+        val lastAt = lastShieldAtMsByPackage[packageName] ?: 0L
+        if (nowMs - lastAt < SHIELD_COOLDOWN_MS) return
+        lastShieldAtMsByPackage[packageName] = nowMs
+
+        val app = application as DayAnchorApp
+        serviceScope.launch(Dispatchers.IO) {
+            app.database.blockEventDao().insert(
+                BlockEventEntity(
+                    id = UUID.randomUUID().toString(),
+                    timestampEpochMs = nowMs,
+                    packageName = packageName,
+                    ruleKind = "STUDY_OR_WEB",
+                    outcome = "SHIELD_SHOWN",
+                    reasonCode = reasonCode,
+                ),
+            )
+        }
+
+        val shieldIntent = Intent(this, BlockedShieldActivity::class.java).apply {
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP,
+            )
+            putExtra(BlockedShieldActivity.EXTRA_PACKAGE_NAME, packageName)
+            putExtra(BlockedShieldActivity.EXTRA_APP_LABEL, appLabel)
+            putExtra(BlockedShieldActivity.EXTRA_REASON_CODE, reasonCode)
+            remainingFocusSeconds?.let {
+                putExtra(BlockedShieldActivity.EXTRA_REMAINING_SECONDS, it)
+            }
+        }
+        startActivity(shieldIntent)
     }
 
     private fun buildForegroundContext(
@@ -243,5 +363,28 @@ class DayAnchorAccessibilityService : AccessibilityService() {
         private const val TAG = "DayAnchorA11y"
         private const val SHIELD_COOLDOWN_MS = 800L
         private const val CLOSE_VIEWER_COOLDOWN_MS = 1_200L
+
+        val SUPPORTED_BROWSER_PACKAGES = setOf(
+            "com.android.chrome",
+            "com.brave.browser",
+            "org.mozilla.firefox",
+            "com.sec.android.app.sbrowser",
+            "com.microsoft.emmx",
+            "com.opera.browser",
+        )
+
+        val BROWSER_URL_BAR_IDS = listOf(
+            "com.android.chrome:id/url_bar",
+            "com.brave.browser:id/url_bar",
+            "org.mozilla.firefox:id/mozac_browser_toolbar_url_view",
+            "com.sec.android.app.sbrowser:id/location_bar_edit_text",
+            "com.microsoft.emmx:id/url_bar",
+            "com.opera.browser:id/url_field",
+        )
+
+        val YOUTUBE_CHANNEL_IDS = listOf(
+            "com.google.android.youtube:id/channel_name",
+            "com.google.android.youtube:id/owner_text",
+        )
     }
 }
