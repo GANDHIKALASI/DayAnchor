@@ -10,6 +10,7 @@
   <img src="https://img.shields.io/badge/Unit%20Tests-37%2F37%20passing-2A7B62?style=for-the-badge" alt="37 of 37 Unit Tests Passing" />
   <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-172427?style=for-the-badge&logo=kotlin&logoColor=5CB8A9" alt="Kotlin and Jetpack Compose" />
   <img src="https://img.shields.io/badge/Privacy-100%25%20Local--First-172427?style=for-the-badge" alt="100% Local-First Privacy" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-1E5C54?style=for-the-badge" alt="Apache 2.0 License" /></a>
 </p>
 
 <h3>Stop short-form video loops. Keep messages, search, and lectures open.</h3>
@@ -212,4 +213,4 @@ If a Reels/Shorts viewer stays open, or a normal screen closes unexpectedly, ple
 
 ## License
 
-No `LICENSE` file has been added to this repository yet. All rights remain with the repository author until an open-source license is chosen and committed.
+Licensed under the [Apache License, Version 2.0](LICENSE).

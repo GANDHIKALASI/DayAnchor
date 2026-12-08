@@ -1,6 +1,10 @@
 package com.dayanchor.app.ui.screens
 
+import android.content.Intent
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -91,6 +95,14 @@ fun ProtectionScreen(
     var showAddBlockedDomainDialog by remember { mutableStateOf(false) }
     var showAddStudyDomainDialog by remember { mutableStateOf(false) }
 
+    val context = LocalContext.current
+    val powerManager = remember(context) {
+        context.getSystemService(PowerManager::class.java)
+    }
+    val ignoringBatteryOptimizations = remember(uiState.protectionHealth, powerManager) {
+        powerManager?.isIgnoringBatteryOptimizations(context.packageName) ?: true
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -159,6 +171,16 @@ fun ProtectionScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Text(
+                    text = "Background battery: " +
+                        if (ignoringBatteryOptimizations) "Unrestricted" else "Optimized (may pause service)",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (ignoringBatteryOptimizations) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.error
+                    },
+                )
 
                 if (!uiState.protectionHealth.accessibilityEnabled) {
                     Button(
@@ -180,6 +202,19 @@ fun ProtectionScreen(
                             shape = RoundedCornerShape(12.dp),
                         ) {
                             Text("Usage access")
+                        }
+                    }
+                    if (!ignoringBatteryOptimizations) {
+                        OutlinedButton(
+                            onClick = {
+                                context.startActivity(
+                                    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+                                )
+                            },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp),
+                        ) {
+                            Text("Battery settings")
                         }
                     }
                     if (uiState.recentBlockCount > 0) {
