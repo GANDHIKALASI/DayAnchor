@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.room.Dao
@@ -15,9 +16,12 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.dayanchor.app.domain.policy.FocusMode
 import com.dayanchor.app.domain.policy.FocusSession
 import com.dayanchor.app.domain.policy.FocusSessionState
+import com.dayanchor.app.domain.policy.PomodoroConfig
 import com.dayanchor.app.domain.policy.Rule
 import com.dayanchor.app.domain.policy.RuleKind
 import com.dayanchor.app.domain.policy.RuleScope
@@ -41,6 +45,17 @@ data class BlockEventEntity(
     val reasonCode: String,
 )
 
+@Entity(tableName = "focus_history")
+data class FocusHistoryEntity(
+    @PrimaryKey val id: String,
+    val completedAtEpochMs: Long,
+    val localDateKey: String,
+    val subjectTag: String,
+    val mode: String,
+    val durationSec: Int,
+    val completedNormally: Boolean,
+)
+
 @Dao
 interface BlockEventDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -56,17 +71,49 @@ interface BlockEventDao {
     suspend fun clearAll()
 }
 
+@Dao
+interface FocusHistoryDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(entry: FocusHistoryEntity)
+
+    @Query("SELECT * FROM focus_history ORDER BY completedAtEpochMs DESC LIMIT :limit")
+    fun observeRecent(limit: Int = 50): Flow<List<FocusHistoryEntity>>
+
+    @Query("SELECT COALESCE(SUM(durationSec), 0) FROM focus_history WHERE localDateKey = :dateKey")
+    fun observeTotalSecondsForDate(dateKey: String): Flow<Int>
+}
+
 @Database(
-    entities = [BlockEventEntity::class],
-    version = 1,
+    entities = [BlockEventEntity::class, FocusHistoryEntity::class],
+    version = 2,
     exportSchema = false,
 )
 abstract class DayAnchorDatabase : RoomDatabase() {
     abstract fun blockEventDao(): BlockEventDao
+    abstract fun focusHistoryDao(): FocusHistoryDao
 
     companion object {
         @Volatile
         private var instance: DayAnchorDatabase? = null
+
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `focus_history` (
+                        `id` TEXT NOT NULL,
+                        `completedAtEpochMs` INTEGER NOT NULL,
+                        `localDateKey` TEXT NOT NULL,
+                        `subjectTag` TEXT NOT NULL,
+                        `mode` TEXT NOT NULL,
+                        `durationSec` INTEGER NOT NULL,
+                        `completedNormally` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent(),
+                )
+            }
+        }
 
         fun getInstance(context: Context): DayAnchorDatabase =
             instance ?: synchronized(this) {
@@ -74,19 +121,26 @@ abstract class DayAnchorDatabase : RoomDatabase() {
                     context.applicationContext,
                     DayAnchorDatabase::class.java,
                     "dayanchor.db",
-                ).build().also { instance = it }
+                )
+                    .addMigrations(MIGRATION_1_2)
+                    .build()
+                    .also { instance = it }
             }
     }
 }
 
 /**
- * Transactional DataStore-backed store for active session state and rule snapshots.
+ * Transactional DataStore-backed store for active session state, rule snapshots,
+ * Pomodoro preferences, subjects, and daily study goal.
  */
 class LocalStateStore(private val context: Context) {
     private val json = Json { ignoreUnknownKeys = true }
 
     private val keyRuleSnapshot = stringPreferencesKey("rule_snapshot_json")
     private val keyFocusSession = stringPreferencesKey("focus_session_json")
+    private val keyPomodoroConfig = stringPreferencesKey("pomodoro_config_json")
+    private val keySubjects = stringPreferencesKey("subjects_json")
+    private val keyDailyGoalMinutes = intPreferencesKey("daily_goal_minutes")
 
     val ruleSnapshot: Flow<RuleSnapshot> = context.dayAnchorDataStore.data.map { prefs ->
         val raw = prefs[keyRuleSnapshot]
@@ -106,6 +160,28 @@ class LocalStateStore(private val context: Context) {
         }
     }
 
+    val pomodoroConfig: Flow<PomodoroConfig> = context.dayAnchorDataStore.data.map { prefs ->
+        val raw = prefs[keyPomodoroConfig]
+        if (raw != null) {
+            runCatching { json.decodeFromString<PomodoroConfig>(raw) }.getOrElse { PomodoroConfig() }
+        } else {
+            PomodoroConfig()
+        }
+    }
+
+    val subjects: Flow<List<String>> = context.dayAnchorDataStore.data.map { prefs ->
+        val raw = prefs[keySubjects]
+        if (raw != null) {
+            runCatching { json.decodeFromString<List<String>>(raw) }.getOrElse { DEFAULT_SUBJECTS }
+        } else {
+            DEFAULT_SUBJECTS
+        }
+    }
+
+    val dailyGoalMinutes: Flow<Int> = context.dayAnchorDataStore.data.map { prefs ->
+        prefs[keyDailyGoalMinutes] ?: 120
+    }
+
     suspend fun saveRuleSnapshot(snapshot: RuleSnapshot) {
         context.dayAnchorDataStore.edit { prefs ->
             prefs[keyRuleSnapshot] = json.encodeToString(snapshot)
@@ -118,7 +194,27 @@ class LocalStateStore(private val context: Context) {
         }
     }
 
+    suspend fun savePomodoroConfig(config: PomodoroConfig) {
+        context.dayAnchorDataStore.edit { prefs ->
+            prefs[keyPomodoroConfig] = json.encodeToString(config)
+        }
+    }
+
+    suspend fun saveSubjects(subjects: List<String>) {
+        context.dayAnchorDataStore.edit { prefs ->
+            prefs[keySubjects] = json.encodeToString(subjects)
+        }
+    }
+
+    suspend fun saveDailyGoalMinutes(minutes: Int) {
+        context.dayAnchorDataStore.edit { prefs ->
+            prefs[keyDailyGoalMinutes] = minutes.coerceIn(15, 720)
+        }
+    }
+
     companion object {
+        val DEFAULT_SUBJECTS = listOf("General Study", "Math", "Reading", "Coding")
+
         fun defaultRuleSnapshot(): RuleSnapshot = RuleSnapshot(
             revision = 1L,
             updatedAtEpochMs = 0L,
@@ -152,4 +248,3 @@ class LocalStateStore(private val context: Context) {
         )
     }
 }
-

@@ -7,13 +7,13 @@ Updated 6 December 2026. Keep this file at the repository root and update it whe
 | Field | Current value |
 |---|---|
 | Project | DayAnchor clean-slate Android rebuild |
-| Active phase | P1 core blocking verified on Xiaomi `24066PC95I` (Android 16); `A01`/`A02` DM Reel link & `A08`/`A10` remain to record. Moving to P2/P3 (`F03` Pomodoro, `B07` Strict Mode) & `DA-10`/`DA-11`/`DA-13` next. |
-| Clean rebuild status | `DA-01`–`DA-05` implemented, compiled (`app-debug.apk`), unit-tested (17/17 pass), and device-tested on `24066PC95I` (`A03`, `A04`, `A05`, `A06`, `A07`, `A09`). |
+| Active phase | P2/P3 core (`DA-06` Timers/Pomodoro + `DA-07` Strict Mode) implemented & unit-tested (20/20 pass). Next: `DA-11` Themes & Focus Audio (`I06`/`I07`), `DA-10` YouTube Study Mode & Website Blocking (`B09`–`B11`), `DA-13` Focus Groups (`S01`/`S02`). |
+| Clean rebuild status | `DA-01`–`DA-07` (partial `DA-07`: `B07` Strict Mode) compiled (`app-debug.apk`), unit-tested (20/20 pass), and installed on `24066PC95I`. |
 | Existing baseline | Old v0.2 prototype compiled into a signed debug APK. The user rejected its UI and reported that the blocking controls did not actually work in use. |
 | Prior evidence | Old APK signature verified. REA identified the compiled blocking methods, and rule-level and dashboard smoke checks passed. These checks establish packaging and isolated behavior only. |
 | Important evidence gap | No reproducible Instagram or YouTube handset run from the prior workspace. Exact failure reproduction, Android version, social app versions, timestamps and logs remain to collect. |
 | Prototype disposition | Archive as historical reference. A fresh UI direction and working protection path are required. |
-| Current owner and branch | `feat/da-03-rule-engine` (from `feat/da-01-02-foundation-design` @ `332923e`) |
+| Current owner and branch | `feat/da-06-07-pomodoro-strict` (from `feat/da-03-rule-engine` @ `4078590`) |
 | Device and tool availability | Xiaomi POCO `24066PC95I` (`breeze_p_in`, Android 16) connected via ADB (`4ba7d4e0`). Instagram `457.0.0.55.73`, YouTube `21.47.483`. |
 | Immediate next action | Complete `A01`/`A02` (Instagram DM Reel link) and `A08`/`A10` on `24066PC95I`, then build `DA-06` (Pomodoro `F03`), `DA-07` (Strict Mode `B07`), `DA-11` (Themes & Focus Audio `I06`/`I07`), `DA-10` (YouTube Study Mode `B09` & Website Blocking `B10`/`B11`), and `DA-13` (Focus Groups `S01`/`S02`). |
 
@@ -28,8 +28,8 @@ All statuses below refer to the **new build**. Historical v0.2 checks do not car
 | DA-03 Rule engine | P1 | B01, B05, B12, S04 | VERIFIED | `DayAnchorAccessibilityService`, `ProtectionRuntime`, `BlockedShieldActivity`, app picker, live health, and 5 `ProtectionHealthTest` unit tests. Verified `A06` shield & `A07` revocation on `24066PC95I`. |
 | DA-04 Instagram | P1 | B02 | IMPLEMENTED | `InstagramViewerAdapter` (verified on `457.0.0.55.73`): `A03` Home feed control & Reels tab auto-close verified on `24066PC95I`. `A01`/`A02` DM Reel link check pending. |
 | DA-05 YouTube | P1 | B03 | VERIFIED | `YouTubeViewerAdapter` (verified on `21.47.483`): `A04` normal video (`watch_player`) & `A05` Shorts tab auto-close (`reel_watch_fragment_root`) verified on `24066PC95I`. |
-| DA-06 Timers and onboarding | P2 | F01–F05, F10 | PLANNED | Countdown, stopwatch, sessions, Pomodoro, subjects, study goals, and resumable onboarding. |
-| DA-07 Scheduler and stronger rules | P3 | F06–F09, B06, B07 | PLANNED | Multiple schedules, strict commitment, timers at boundaries, daily quotas, alarm and notification behavior, and recovery after interruptions. |
+| DA-06 Timers and onboarding | P2 | F01–F05, F10 | IMPLEMENTED | `FocusTimerEngine` (Countdown, Stopwatch, configurable Pomodoro rounds/breaks), custom subjects, daily study goal, Room `focus_history` (`MIGRATION_1_2`) + `ProgressScreen` history. Resumable onboarding (`F10`) pending. |
+| DA-07 Scheduler and stronger rules | P3 | F06–F09, B06, B07 | IN PROGRESS | `B07` Strict Mode implemented (locked early-exit & rule edits, visible end time, emergency exit dialog, Pomodoro break relaxation). Schedules (`F06`–`F09`) & daily quotas (`B06`) pending. |
 | DA-08 Insights | P3 | I01–I03 | PLANNED | App usage, editable buckets, focus history, streaks and subject charts wired to real data. |
 | DA-09 More blocking adapters | P4 | B04, B05, B08, B13 | PLANNED | Verify Facebook and Snapchat separately, custom rules, inline coverage and supported multi-window behavior. Document any unavailable protection. |
 | DA-10 Channels and websites | P4 | B09–B11 | PLANNED | Channel-curated video view, browser study allowlist, redirect enforcement, custom domains and opt-in website categories. |
@@ -66,6 +66,7 @@ Use `PLANNED`, `READY`, `IN PROGRESS`, `IMPLEMENTED`, `VERIFIED`, `BLOCKED`, `RE
 | BUILD-01 · 2026-12-06 | `app-debug.apk` (`c566891a17ecc96616052ae52aec087354981cd6541f7934d19b0d8e4db2c292`), no device | `./gradlew testDebugUnitTest assembleDebug --no-daemon` passed (45 tasks, 6/6 `PolicyEvaluatorTest` passed). Runtime device checks pending. | `app/build/test-results/testDebugUnitTest/TEST-com.dayanchor.app.domain.policy.PolicyEvaluatorTest.xml` |
 | BUILD-02 · 2026-12-08 | `app-debug.apk` (`042647e11ad381074deb2a40e98ef62d663bc276c8eb5f24fe2d2d649e159c06`), no device | `./gradlew testDebugUnitTest assembleDebug --no-daemon` passed (45 tasks, 6/6 `PolicyEvaluatorTest` + 5/5 `ProtectionHealthTest` passed). Runtime device checks (`A06`, `A07`) pending. | `app/build/test-results/testDebugUnitTest/TEST-*.xml` |
 | DEVICE-01 · 2026-12-08 | `24066PC95I` (Android 16), IG `457.0.0.55.73`, YT `21.47.483` | 17/17 unit tests pass (`PolicyEvaluatorTest`, `ProtectionHealthTest`, `ViewerAdaptersTest`). Verified `A03`, `A04`, `A05`, `A06`, `A07`, `A09` via ADB and captured light-mode UI screenshots. | `docs/screenshots/*.png` |
+| BUILD-03 · 2026-12-08 | `app-debug.apk` (`fdeccbd36c7d59717d11d8ad7ce921192f90d761b56cf0ef0b6605e95cac562f`), `24066PC95I` | `./gradlew testDebugUnitTest assembleDebug --no-daemon` passed (45 tasks, 20/20 unit tests including 3 `FocusTimerEngineTest` cases) and installed on `24066PC95I`. Runtime UI check deferred (device on active voice call). | `app/build/test-results/testDebugUnitTest/TEST-*.xml` |
 
 ## Decisions and blockers
 

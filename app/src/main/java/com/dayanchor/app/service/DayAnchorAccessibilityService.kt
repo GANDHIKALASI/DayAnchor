@@ -57,13 +57,16 @@ class DayAnchorAccessibilityService : AccessibilityService() {
                 app.stateStore.ruleSnapshot,
                 app.stateStore.focusSession,
             ) { snapshot, session ->
-                val focusActive = session.state == FocusSessionState.RUNNING
-                val remaining = if (focusActive) {
+                val focusActive = session.isFocusProtectionActive
+                val remaining = if (focusActive && session.plannedDurationSec > 0) {
                     (session.plannedDurationSec - session.elapsedSec).coerceAtLeast(0)
                 } else {
                     null
                 }
-                snapshot.copy(activeFocusActive = focusActive) to remaining
+                snapshot.copy(
+                    activeFocusActive = focusActive,
+                    strictModeActive = session.isStrictLockedNow,
+                ) to remaining
             }.collect { (effectiveSnapshot, remaining) ->
                 currentSnapshot = effectiveSnapshot
                 remainingFocusSeconds = remaining

@@ -25,6 +25,27 @@ enum class FocusMode {
 }
 
 /**
+ * Phases inside a Pomodoro cycle.
+ */
+@Serializable
+enum class PomodoroPhase {
+    FOCUS,
+    SHORT_BREAK,
+    LONG_BREAK,
+}
+
+/**
+ * Configurable Pomodoro cycle parameters.
+ */
+@Serializable
+data class PomodoroConfig(
+    val focusMinutes: Int = 25,
+    val shortBreakMinutes: Int = 5,
+    val longBreakMinutes: Int = 15,
+    val roundsBeforeLongBreak: Int = 4,
+)
+
+/**
  * Authoritative persisted focus session model.
  */
 @Serializable
@@ -38,7 +59,19 @@ data class FocusSession(
     val startedAtEpochMs: Long? = null,
     val monotonicStartMs: Long? = null,
     val strictMode: Boolean = false,
-)
+    val strictEndEpochMs: Long? = null,
+    val pomodoroPhase: PomodoroPhase = PomodoroPhase.FOCUS,
+    val currentRound: Int = 1,
+    val pomodoroConfig: PomodoroConfig = PomodoroConfig(),
+) {
+    val isFocusProtectionActive: Boolean
+        get() = state == FocusSessionState.RUNNING &&
+            (mode != FocusMode.POMODORO || pomodoroPhase == PomodoroPhase.FOCUS)
+
+    val isStrictLockedNow: Boolean
+        get() = strictMode &&
+            (state == FocusSessionState.RUNNING || state == FocusSessionState.PAUSED)
+}
 
 /**
  * When a protection rule applies.

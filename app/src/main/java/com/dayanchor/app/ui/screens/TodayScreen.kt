@@ -16,24 +16,40 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.dayanchor.app.domain.policy.FocusMode
 import com.dayanchor.app.domain.policy.FocusSessionState
+import com.dayanchor.app.domain.policy.PomodoroConfig
 import com.dayanchor.app.domain.policy.ProtectionStatus
 import com.dayanchor.app.ui.DayAnchorUiState
 
@@ -41,17 +57,30 @@ import com.dayanchor.app.ui.DayAnchorUiState
 @Composable
 fun TodayScreen(
     uiState: DayAnchorUiState,
+    onSelectMode: (FocusMode) -> Unit,
     onSelectDuration: (Int) -> Unit,
     onSelectSubject: (String) -> Unit,
+    onAddCustomSubject: (String) -> Unit,
+    onUpdatePomodoroConfig: (PomodoroConfig) -> Unit,
+    onToggleStrictMode: (Boolean) -> Unit,
     onStartFocus: () -> Unit,
     onOpenActiveFocus: () -> Unit,
     onOpenProtection: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val durations = listOf(15, 25, 45, 60)
-    val subjects = listOf("General Study", "Math", "Reading", "Coding")
     val sessionRunning = uiState.session.state == FocusSessionState.RUNNING ||
         uiState.session.state == FocusSessionState.PAUSED
+
+    var showAddSubjectDialog by remember { mutableStateOf(false) }
+    var showPomodoroDialog by remember { mutableStateOf(false) }
+
+    val focusedMinutesToday = uiState.todayFocusedSeconds / 60
+    val goalProgress = if (uiState.dailyGoalMinutes > 0) {
+        (focusedMinutesToday.toFloat() / uiState.dailyGoalMinutes.toFloat()).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
 
     Column(
         modifier = modifier
@@ -75,7 +104,7 @@ fun TodayScreen(
         ) {
             Column(
                 modifier = Modifier.padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
                     text = if (sessionRunning) "Session in progress" else "Ready to focus",
@@ -83,29 +112,87 @@ fun TodayScreen(
                 )
                 Text(
                     text = if (sessionRunning) {
-                        "Subject: ${uiState.session.subjectTag ?: "General Study"}"
+                        "Subject: ${uiState.session.subjectTag ?: "General Study"} · ${uiState.session.mode.name.lowercase()}"
                     } else {
-                        "Pick a duration and subject. Short-video protection stays separate from whole-app blocking."
+                        "Choose a timer mode, subject, and optional Strict Mode."
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
                 if (!sessionRunning) {
-                    Text(
-                        text = "Duration",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    // Mode selector (Countdown / Pomodoro / Stopwatch)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        durations.forEach { mins ->
+                        FocusMode.entries.forEach { mode ->
                             FilterChip(
-                                selected = uiState.selectedDurationMinutes == mins,
-                                onClick = { onSelectDuration(mins) },
-                                label = { Text("${mins}m") },
+                                selected = uiState.selectedMode == mode,
+                                onClick = { onSelectMode(mode) },
+                                label = {
+                                    Text(
+                                        when (mode) {
+                                            FocusMode.COUNTDOWN -> "Countdown"
+                                            FocusMode.POMODORO -> "Pomodoro"
+                                            FocusMode.STOPWATCH -> "Stopwatch"
+                                        },
+                                    )
+                                },
+                            )
+                        }
+                    }
+
+                    when (uiState.selectedMode) {
+                        FocusMode.COUNTDOWN -> {
+                            Text(
+                                text = "Duration",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                durations.forEach { mins ->
+                                    FilterChip(
+                                        selected = uiState.selectedDurationMinutes == mins,
+                                        onClick = { onSelectDuration(mins) },
+                                        label = { Text("${mins}m") },
+                                    )
+                                }
+                            }
+                        }
+                        FocusMode.POMODORO -> {
+                            val cfg = uiState.pomodoroConfig
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = "${cfg.focusMinutes}m focus · ${cfg.shortBreakMinutes}m break · ${cfg.roundsBeforeLongBreak} rounds",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    TextButton(onClick = { showPomodoroDialog = true }) {
+                                        Text("Edit")
+                                    }
+                                }
+                            }
+                        }
+                        FocusMode.STOPWATCH -> {
+                            Text(
+                                text = "Counts up from 00:00 and saves your elapsed study time when finished.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
@@ -119,11 +206,61 @@ fun TodayScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        subjects.forEach { subject ->
+                        uiState.subjects.forEach { subject ->
                             FilterChip(
                                 selected = uiState.selectedSubject == subject,
                                 onClick = { onSelectSubject(subject) },
                                 label = { Text(subject) },
+                            )
+                        }
+                        AssistChip(
+                            onClick = { showAddSubjectDialog = true },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Outlined.Add,
+                                    contentDescription = "Add subject",
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            },
+                            label = { Text("Add") },
+                        )
+                    }
+
+                    // Strict Mode option right next to Start (B07)
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Lock,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Strict Mode",
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                Text(
+                                    text = "Locks early exit and rule edits until your focus round ends. Emergency exit stays available.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Switch(
+                                checked = uiState.strictModeSelected,
+                                onCheckedChange = onToggleStrictMode,
+                                modifier = Modifier.semantics {
+                                    contentDescription = "Toggle Strict Mode for next session"
+                                },
                             )
                         }
                     }
@@ -147,14 +284,14 @@ fun TodayScreen(
                         modifier = Modifier.size(20.dp),
                     )
                     Spacer(modifier = Modifier.size(8.dp))
-                    Text(
-                        text = if (sessionRunning) {
-                            "Return to active session"
-                        } else {
-                            "Start ${uiState.selectedDurationMinutes}m focus"
-                        },
-                        style = MaterialTheme.typography.labelLarge,
-                    )
+                    val startLabel = when {
+                        sessionRunning -> "Return to active session"
+                        uiState.selectedMode == FocusMode.POMODORO ->
+                            "Start Pomodoro (${uiState.pomodoroConfig.focusMinutes}m)"
+                        uiState.selectedMode == FocusMode.STOPWATCH -> "Start stopwatch"
+                        else -> "Start ${uiState.selectedDurationMinutes}m focus"
+                    }
+                    Text(text = startLabel, style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
@@ -167,7 +304,7 @@ fun TodayScreen(
             onReviewProtection = onOpenProtection,
         )
 
-        // Honest summary of today's activity
+        // Daily study goal & today's progress card (F05)
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -176,11 +313,30 @@ fun TodayScreen(
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    text = "Session summary",
-                    style = MaterialTheme.typography.titleMedium,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Today's study goal",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        text = "$focusedMinutesToday / ${uiState.dailyGoalMinutes} min",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                LinearProgressIndicator(
+                    progress = { goalProgress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 )
                 val summaryText = when (uiState.session.state) {
                     FocusSessionState.COMPLETED ->
@@ -188,9 +344,13 @@ fun TodayScreen(
                     FocusSessionState.INTERRUPTED ->
                         "Last session ended early (${uiState.session.elapsedSec / 60}m elapsed)."
                     FocusSessionState.RUNNING, FocusSessionState.PAUSED ->
-                        "Active timer: ${uiState.session.elapsedSec / 60}m elapsed of ${uiState.session.plannedDurationSec / 60}m."
+                        "Active timer: ${uiState.session.elapsedSec / 60}m elapsed."
                     FocusSessionState.IDLE ->
-                        "No completed sessions yet today. Start a focus block above."
+                        if (focusedMinutesToday == 0) {
+                            "No completed sessions yet today. Start a focus block above."
+                        } else {
+                            "Completed ${focusedMinutesToday}m of focused study today."
+                        }
                 }
                 Text(
                     text = summaryText,
@@ -199,6 +359,108 @@ fun TodayScreen(
                 )
             }
         }
+    }
+
+    if (showAddSubjectDialog) {
+        var subjectInput by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showAddSubjectDialog = false },
+            title = { Text("New subject") },
+            text = {
+                OutlinedTextField(
+                    value = subjectInput,
+                    onValueChange = { subjectInput = it },
+                    singleLine = true,
+                    placeholder = { Text("e.g. Physics, DSA, Essay") },
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onAddCustomSubject(subjectInput)
+                        showAddSubjectDialog = false
+                    },
+                ) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddSubjectDialog = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+
+    if (showPomodoroDialog) {
+        var focusMin by remember { mutableStateOf(uiState.pomodoroConfig.focusMinutes) }
+        var shortBreak by remember { mutableStateOf(uiState.pomodoroConfig.shortBreakMinutes) }
+        var longBreak by remember { mutableStateOf(uiState.pomodoroConfig.longBreakMinutes) }
+        var rounds by remember { mutableStateOf(uiState.pomodoroConfig.roundsBeforeLongBreak) }
+
+        AlertDialog(
+            onDismissRequest = { showPomodoroDialog = false },
+            title = { Text("Pomodoro settings") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Focus duration", style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(15, 25, 45, 50).forEach { m ->
+                            FilterChip(
+                                selected = focusMin == m,
+                                onClick = { focusMin = m },
+                                label = { Text("${m}m") },
+                            )
+                        }
+                    }
+                    Text("Short / Long break", style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(5 to 15, 10 to 20).forEach { (sb, lb) ->
+                            FilterChip(
+                                selected = shortBreak == sb,
+                                onClick = {
+                                    shortBreak = sb
+                                    longBreak = lb
+                                },
+                                label = { Text("${sb}m / ${lb}m") },
+                            )
+                        }
+                    }
+                    Text("Rounds before long break", style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(2, 3, 4).forEach { r ->
+                            FilterChip(
+                                selected = rounds == r,
+                                onClick = { rounds = r },
+                                label = { Text("$r rounds") },
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onUpdatePomodoroConfig(
+                            PomodoroConfig(
+                                focusMinutes = focusMin,
+                                shortBreakMinutes = shortBreak,
+                                longBreakMinutes = longBreak,
+                                roundsBeforeLongBreak = rounds,
+                            ),
+                        )
+                        showPomodoroDialog = false
+                    },
+                ) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPomodoroDialog = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
     }
 }
 
@@ -217,7 +479,7 @@ private fun ProtectionStatusCard(
         )
         ProtectionStatus.SCHEDULED -> Triple(
             "Protection scheduled",
-            "Rules will activate during your scheduled window.",
+            "Rules will activate during your focus or scheduled window.",
             false,
         )
         ProtectionStatus.NEEDS_PERMISSION -> Triple(
@@ -227,7 +489,7 @@ private fun ProtectionStatusCard(
         )
         ProtectionStatus.UNSUPPORTED -> Triple(
             "Service not bound",
-            "Rules saved ($enabledRuleCount), waiting for enforcement service (DA-03).",
+            "Rules saved ($enabledRuleCount), waiting for enforcement service.",
             true,
         )
         ProtectionStatus.INACTIVE -> Triple(
@@ -277,4 +539,3 @@ private fun ProtectionStatusCard(
         }
     }
 }
-

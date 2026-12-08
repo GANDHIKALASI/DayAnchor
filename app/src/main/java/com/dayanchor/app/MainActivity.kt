@@ -116,8 +116,12 @@ private fun DayAnchorRoot(
             composable(TopDestination.TODAY.route) {
                 TodayScreen(
                     uiState = uiState,
+                    onSelectMode = viewModel::selectMode,
                     onSelectDuration = viewModel::selectDuration,
                     onSelectSubject = viewModel::selectSubject,
+                    onAddCustomSubject = viewModel::addCustomSubject,
+                    onUpdatePomodoroConfig = viewModel::updatePomodoroConfig,
+                    onToggleStrictMode = viewModel::setStrictModeSelected,
                     onStartFocus = {
                         viewModel.startFocusSession()
                         navController.navigate(ROUTE_ACTIVE_FOCUS)
@@ -132,6 +136,7 @@ private fun DayAnchorRoot(
                     onPauseOrResume = viewModel::pauseOrResumeSession,
                     onFinish = { viewModel.finishOrCancelSession(completed = true) },
                     onCancel = { viewModel.finishOrCancelSession(completed = false) },
+                    onEmergencyExit = viewModel::emergencyExitSession,
                     onDoneBackToToday = {
                         viewModel.resetToIdle()
                         navController.popBackStack(TopDestination.TODAY.route, inclusive = false)

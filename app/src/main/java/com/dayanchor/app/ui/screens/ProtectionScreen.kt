@@ -70,6 +70,7 @@ fun ProtectionScreen(
 ) {
     val selectiveRules = uiState.ruleSnapshot.rules.filter { it.kind == RuleKind.SELECTIVE_VIEWER }
     val wholeAppRules = uiState.ruleSnapshot.rules.filter { it.kind == RuleKind.WHOLE_APP }
+    val strictLocked = uiState.session.isStrictLockedNow
 
     var showAppPicker by remember { mutableStateOf(false) }
 
@@ -84,6 +85,21 @@ fun ProtectionScreen(
             text = "Protection",
             style = MaterialTheme.typography.headlineMedium,
         )
+
+        if (strictLocked) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+            ) {
+                Text(
+                    text = "Strict Mode active — rule changes are locked until your current focus round finishes.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(14.dp),
+                )
+            }
+        }
 
         // Live OS health & permission recovery card (B12, S04)
         Card(
@@ -181,6 +197,7 @@ fun ProtectionScreen(
                 },
                 serviceConnected = uiState.protectionHealth.serviceConnected,
                 removable = false,
+                enabledControls = !strictLocked,
                 onToggle = { onToggleRule(rule.id) },
                 onCycleScope = { onCycleScope(rule.id) },
                 onRemove = {},
@@ -199,6 +216,7 @@ fun ProtectionScreen(
             )
             OutlinedButton(
                 onClick = { showAppPicker = true },
+                enabled = !strictLocked,
                 shape = RoundedCornerShape(12.dp),
             ) {
                 Icon(Icons.Outlined.Add, contentDescription = null)
@@ -227,6 +245,7 @@ fun ProtectionScreen(
                     usableHint = "Shows DayAnchor shield when ${scopeLabel(rule.scope).lowercase()}.",
                     serviceConnected = uiState.protectionHealth.serviceConnected,
                     removable = true,
+                    enabledControls = !strictLocked,
                     onToggle = { onToggleRule(rule.id) },
                     onCycleScope = { onCycleScope(rule.id) },
                     onRemove = { onRemoveRule(rule.id) },
@@ -318,6 +337,7 @@ private fun RuleCard(
     usableHint: String,
     serviceConnected: Boolean,
     removable: Boolean,
+    enabledControls: Boolean,
     onToggle: () -> Unit,
     onCycleScope: () -> Unit,
     onRemove: () -> Unit,
@@ -351,6 +371,7 @@ private fun RuleCard(
                 ) {
                     AssistChip(
                         onClick = onCycleScope,
+                        enabled = enabledControls,
                         label = { Text(scopeLabel(rule.scope)) },
                     )
                     val stateNote = when {
@@ -366,7 +387,7 @@ private fun RuleCard(
                 }
             }
             if (removable) {
-                IconButton(onClick = onRemove) {
+                IconButton(onClick = onRemove, enabled = enabledControls) {
                     Icon(
                         imageVector = Icons.Outlined.DeleteOutline,
                         contentDescription = "Remove ${rule.appLabel} rule",
@@ -375,6 +396,7 @@ private fun RuleCard(
             }
             Switch(
                 checked = rule.enabled,
+                enabled = enabledControls,
                 onCheckedChange = { onToggle() },
                 modifier = Modifier.semantics {
                     contentDescription = "Toggle ${rule.appLabel} protection rule"
