@@ -8,16 +8,20 @@ DayAnchor is an Android focus app in development. Its first goal is selective pr
 
 ## Development status
 
-DayAnchor is being rebuilt. The selective blocking behavior described here is the target for real-device testing. Check the release notes for confirmed support, setup requirements and known limitations before relying on a build.
+DayAnchor is in active development on Android (minimum Android 8.0 / API 26, target API 35). Core selective Reels/Shorts protection (`DA-04`, `DA-05`), whole-app blocking (`DA-03`), and the initial Material 3 study UI (`DA-02`) are implemented and tested on Xiaomi `24066PC95I` (Android 16, Instagram `457.0.0.55.73`, YouTube `21.47.483`). See [DAYANCHOR_PROGRESS.md](DAYANCHOR_PROGRESS.md) for the full 39-item feature inventory and verification status.
 
-| Area | Planned experience |
+| Area | Status |
 |---|---|
-| Focus | Countdown, stopwatch and configurable Pomodoro sessions |
-| Protection | Close recognized Reels and Shorts viewers, or block an entire app when you choose |
-| Plan | Scheduled focus time and daily app limits |
-| Progress | A daily goal, tagged sessions and study history |
+| Focus | Countdown timer implemented (`Today`, `Active Focus`); Pomodoro (`F03`), stopwatch & subjects planned |
+| Protection | Selective Instagram Reels & YouTube Shorts closing + whole-app shield verified on Android 16 (`24066PC95I`) |
+| Plan & Rules | Rule scopes (`Always on`, `Focus only`, `Scheduled`) implemented; Strict Mode (`B07`), YouTube Study Mode (`B09`), Website Blocking (`B10`–`B11`) planned |
+| Progress & Experience | Local redacted event counter (`B12`); Themes & Focus Audio (`I06`–`I07`) and optional Focus Groups (`S01`–`S02`) planned |
 
-Current-build screenshots will be added after the new interface is ready for review.
+### Screenshots (current Android build)
+
+| Today | Active Focus | Protection | Whole-app Shield |
+|---|---|---|---|
+| ![DayAnchor Today screen showing focus duration, subject chips, and active protection status](docs/screenshots/today_active_light.png) | ![DayAnchor Active Focus timer screen](docs/screenshots/active_focus_light.png) | ![DayAnchor Protection screen showing Enforcement health and selective Reels & Shorts toggles](docs/screenshots/protection_light.png) | ![DayAnchor BlockedShieldActivity pausing a blocked app with remaining focus time](docs/screenshots/blocked_shield_light.png) |
 
 ## Install and check protection
 

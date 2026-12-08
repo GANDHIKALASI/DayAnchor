@@ -2,6 +2,7 @@ package com.dayanchor.app.service
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
+import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import com.dayanchor.app.DayAnchorApp
 import com.dayanchor.app.data.local.BlockEventEntity
@@ -13,6 +14,10 @@ import com.dayanchor.app.domain.policy.PolicyEvaluator
 import com.dayanchor.app.domain.policy.ProtectionRuntime
 import com.dayanchor.app.domain.policy.RuleKind
 import com.dayanchor.app.domain.policy.RuleSnapshot
+import com.dayanchor.app.service.adapters.AccessibilityViewerDetector
+import com.dayanchor.app.service.adapters.InstagramViewerAdapter
+import com.dayanchor.app.service.adapters.YouTubeViewerAdapter
+import com.dayanchor.app.service.adapters.collectUiNodeSnapshots
 import com.dayanchor.app.ui.BlockedShieldActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +32,10 @@ class DayAnchorAccessibilityService : AccessibilityService() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val evaluator = PolicyEvaluator()
+    private val adapters: Map<String, AccessibilityViewerDetector> = listOf(
+        InstagramViewerAdapter(),
+        YouTubeViewerAdapter(),
+    ).associateBy { it.packageName }
 
     @Volatile
     private var currentSnapshot: RuleSnapshot? = null
@@ -35,10 +44,12 @@ class DayAnchorAccessibilityService : AccessibilityService() {
     private var remainingFocusSeconds: Int? = null
 
     private val lastShieldAtMsByPackage = ConcurrentHashMap<String, Long>()
+    private val lastCloseViewerAtMsByPackage = ConcurrentHashMap<String, Long>()
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        ProtectionRuntime.onServiceConnected()
+        Log.i(TAG, "onServiceConnected instance=${System.identityHashCode(this)}")
+        ProtectionRuntime.onServiceConnected(this)
 
         val app = application as DayAnchorApp
         serviceScope.launch {
@@ -56,7 +67,9 @@ class DayAnchorAccessibilityService : AccessibilityService() {
             }.collect { (effectiveSnapshot, remaining) ->
                 currentSnapshot = effectiveSnapshot
                 remainingFocusSeconds = remaining
+                Log.i(TAG, "policyApplied rev=${effectiveSnapshot.revision} focusActive=${effectiveSnapshot.activeFocusActive} rules=${effectiveSnapshot.rules.count { it.enabled }}")
                 ProtectionRuntime.onPolicyApplied(
+                    this@DayAnchorAccessibilityService,
                     AppliedPolicy(
                         acknowledgedRevision = effectiveSnapshot.revision,
                         appliedAtEpochMs = System.currentTimeMillis(),
@@ -85,20 +98,82 @@ class DayAnchorAccessibilityService : AccessibilityService() {
 
         val snapshot = currentSnapshot ?: return
         val nowMs = System.currentTimeMillis()
-        val context = ForegroundContext(
+        val context = buildForegroundContext(packageName, snapshot, nowMs)
+
+        when (val decision = evaluator.evaluate(snapshot, context, nowMs)) {
+            is PermitOrBlock.BlockWholeApp -> {
+                Log.i(TAG, "BlockWholeApp pkg=$packageName reason=${decision.reasonCode}")
+                handleWholeAppBlock(snapshot, decision, nowMs)
+            }
+            is PermitOrBlock.CloseViewer -> {
+                Log.i(TAG, "CloseViewer pkg=$packageName viewer=${decision.viewerId}")
+                handleCloseViewer(decision, nowMs)
+            }
+            is PermitOrBlock.Permit -> Unit
+        }
+    }
+
+    private fun buildForegroundContext(
+        packageName: String,
+        snapshot: RuleSnapshot,
+        nowMs: Long,
+    ): ForegroundContext {
+        val adapter = adapters[packageName]
+        val hasSelectiveRule = snapshot.rules.any {
+            it.enabled && it.packageName == packageName && it.kind == RuleKind.SELECTIVE_VIEWER
+        }
+        if (adapter != null && hasSelectiveRule) {
+            val root = rootInActiveWindow
+            if (root != null && root.packageName?.toString() == packageName) {
+                val metrics = resources.displayMetrics
+                val nodes = collectUiNodeSnapshots(root, adapter.targetViewIds)
+                val detected = adapter.detect(
+                    nodes = nodes,
+                    screenWidth = metrics.widthPixels,
+                    screenHeight = metrics.heightPixels,
+                    appVersionName = null,
+                    nowMs = nowMs,
+                )
+                if (detected != null) return detected
+            }
+        }
+
+        return ForegroundContext(
             packageName = packageName,
-            viewerId = null, // Populated by DA-04 / DA-05 adapters.
+            viewerId = null,
             confidence = 0f,
             isVisibleInForeground = true,
             eventTimestampMs = nowMs,
         )
+    }
 
-        when (val decision = evaluator.evaluate(snapshot, context, nowMs)) {
-            is PermitOrBlock.BlockWholeApp -> handleWholeAppBlock(snapshot, decision, nowMs)
-            is PermitOrBlock.CloseViewer -> {
-                // Handled in DA-04 / DA-05 once viewer adapters are attached.
-            }
-            is PermitOrBlock.Permit -> Unit
+    private fun handleCloseViewer(
+        decision: PermitOrBlock.CloseViewer,
+        nowMs: Long,
+    ) {
+        val lastAt = lastCloseViewerAtMsByPackage[decision.packageName] ?: 0L
+        if (nowMs - lastAt < CLOSE_VIEWER_COOLDOWN_MS) return
+
+        // Re-verify active window package right before acting so stale events never fire Back.
+        val activePkg = rootInActiveWindow?.packageName?.toString()
+        if (activePkg != decision.packageName) return
+
+        lastCloseViewerAtMsByPackage[decision.packageName] = nowMs
+        val backSent = performGlobalAction(GLOBAL_ACTION_BACK)
+        if (!backSent) return
+
+        val app = application as DayAnchorApp
+        serviceScope.launch(Dispatchers.IO) {
+            app.database.blockEventDao().insert(
+                BlockEventEntity(
+                    id = UUID.randomUUID().toString(),
+                    timestampEpochMs = nowMs,
+                    packageName = decision.packageName,
+                    ruleKind = RuleKind.SELECTIVE_VIEWER.name,
+                    outcome = "VIEWER_CLOSED",
+                    reasonCode = decision.viewerId,
+                ),
+            )
         }
     }
 
@@ -151,18 +226,19 @@ class DayAnchorAccessibilityService : AccessibilityService() {
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
-        ProtectionRuntime.onServiceDisconnected()
+        ProtectionRuntime.onServiceDisconnected(this)
         return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
-        ProtectionRuntime.onServiceDisconnected()
+        ProtectionRuntime.onServiceDisconnected(this)
         serviceScope.cancel()
         super.onDestroy()
     }
 
     companion object {
+        private const val TAG = "DayAnchorA11y"
         private const val SHIELD_COOLDOWN_MS = 800L
+        private const val CLOSE_VIEWER_COOLDOWN_MS = 1_200L
     }
 }
-

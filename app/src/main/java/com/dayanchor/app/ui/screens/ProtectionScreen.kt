@@ -167,7 +167,7 @@ fun ProtectionScreen(
             style = MaterialTheme.typography.titleLarge,
         )
         Text(
-            text = "Closes short-video viewers while keeping useful parts of the app available. Viewer adapters arrive in DA-04/DA-05.",
+            text = "Closes recognized Reels & Shorts viewers while keeping DMs, search, and normal videos usable.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
