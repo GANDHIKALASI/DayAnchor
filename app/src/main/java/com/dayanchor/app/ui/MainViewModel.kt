@@ -38,6 +38,7 @@ import com.dayanchor.app.domain.policy.FocusSchedule
 import com.dayanchor.app.domain.policy.FocusSession
 import com.dayanchor.app.domain.policy.FocusSessionState
 import com.dayanchor.app.domain.policy.FocusTimerEngine
+import com.dayanchor.app.domain.policy.OnboardingProfile
 import com.dayanchor.app.domain.policy.PomodoroConfig
 import com.dayanchor.app.domain.policy.ProtectionHealth
 import com.dayanchor.app.domain.policy.ProtectionRuntime
@@ -50,6 +51,7 @@ import com.dayanchor.app.domain.policy.ServiceRuntimeState
 import com.dayanchor.app.domain.policy.WebsitePolicyConfig
 import com.dayanchor.app.domain.policy.YouTubeStudyConfig
 import com.dayanchor.app.domain.policy.computeProtectionHealth
+import com.dayanchor.app.service.FocusNotificationManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -96,6 +98,7 @@ data class DayAnchorUiState(
     val backupStatusMessage: String? = null,
     val groupRoom: RoomLeaderboardResponse? = null,
     val groupStatusMessage: String? = null,
+    val onboardingProfile: OnboardingProfile = OnboardingProfile(),
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -107,6 +110,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val usageQuotaRepo = UsageQuotaRepository(application)
     private val audioEngine = FocusAudioEngine(application)
     private val groupClient = FocusGroupClient()
+    private val notificationManager = FocusNotificationManager(application)
 
     private val selectedMode = MutableStateFlow(FocusMode.COUNTDOWN)
     private val selectedDurationMinutes = MutableStateFlow(25)
@@ -145,8 +149,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val extraUiFlow = combine(
         backupStatusMessage,
         groupStatusState,
-    ) { backupMsg, groupPair ->
-        backupMsg to groupPair
+        store.onboardingProfile,
+    ) { backupMsg, groupPair, onboarding ->
+        Triple(backupMsg, groupPair, onboarding)
     }
 
     private val progressDataFlow = combine(
@@ -167,7 +172,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val appearance = values[4] as StudyAppearancePrefs
         val studyWebSched = values[5] as StudyWebSchedState
         @Suppress("UNCHECKED_CAST")
-        val extra = values[6] as Pair<String?, Pair<RoomLeaderboardResponse?, String?>>
+        val extra = values[6] as Triple<String?, Pair<RoomLeaderboardResponse?, String?>, OnboardingProfile>
         ProgressData(
             subjects = subjects,
             dailyGoalMinutes = goalMin,
@@ -182,6 +187,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             backupStatusMessage = extra.first,
             groupRoom = extra.second.first,
             groupStatusMessage = extra.second.second,
+            onboardingProfile = extra.third,
         )
     }
 
@@ -274,6 +280,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             backupStatusMessage = progress.backupStatusMessage,
             groupRoom = progress.groupRoom,
             groupStatusMessage = progress.groupStatusMessage,
+            onboardingProfile = progress.onboardingProfile,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -625,6 +632,45 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun completeOnboarding(profile: OnboardingProfile) {
+        viewModelScope.launch {
+            store.saveOnboardingProfile(profile.copy(completed = true))
+            store.saveDailyGoalMinutes(profile.dailyGoalMinutes)
+            if (profile.createStarterSchedule && uiState.value.schedules.isEmpty()) {
+                store.saveSchedules(
+                    listOf(
+                        FocusSchedule(
+                            id = "starter_weekday",
+                            label = profile.examName ?: "Weekday Study",
+                            daysOfWeek = setOf(1, 2, 3, 4, 5),
+                            startMinutesOfDay = 9 * 60,
+                            endMinutesOfDay = 11 * 60,
+                            enabled = true,
+                        ),
+                    ),
+                )
+            }
+        }
+    }
+
+    fun skipOnboardingExamFree() {
+        viewModelScope.launch {
+            store.saveOnboardingProfile(
+                uiState.value.onboardingProfile.copy(
+                    completed = true,
+                    examName = null,
+                    examYear = null,
+                ),
+            )
+        }
+    }
+
+    fun reopenOnboarding() {
+        viewModelScope.launch {
+            store.saveOnboardingProfile(uiState.value.onboardingProfile.copy(completed = false))
+        }
+    }
+
     fun addCustomSubject(rawName: String) {
         val trimmed = rawName.trim()
         if (trimmed.isEmpty()) return
@@ -674,6 +720,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         viewModelScope.launch {
             store.saveFocusSession(newSession)
+            notificationManager.updateOngoingTimer(newSession)
             startTicker()
         }
     }
@@ -686,7 +733,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             else -> return
         }
         viewModelScope.launch {
-            store.saveFocusSession(current.copy(state = nextState))
+            val updated = current.copy(state = nextState)
+            store.saveFocusSession(updated)
+            notificationManager.updateOngoingTimer(updated)
             if (nextState == FocusSessionState.RUNNING) {
                 startTicker()
             } else {
@@ -709,6 +758,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun endSessionInternal(current: FocusSession, completedNormally: Boolean) {
         tickerJob?.cancel()
+        notificationManager.cancelOngoingTimer()
         val nextState = if (completedNormally) FocusSessionState.COMPLETED else FocusSessionState.INTERRUPTED
         viewModelScope.launch {
             store.saveFocusSession(current.copy(state = nextState, strictEndEpochMs = null))
@@ -818,6 +868,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     nowEpochMs = System.currentTimeMillis(),
                 )
                 store.saveFocusSession(nextSession)
+                notificationManager.updateOngoingTimer(nextSession)
                 if (didCompleteFocus) {
                     val completedDur = if (current.mode == FocusMode.POMODORO) {
                         current.pomodoroConfig.focusMinutes * 60
@@ -825,8 +876,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         current.plannedDurationSec
                     }
                     recordFocusHistory(current, completedDur, completedNormally = true)
+                    notificationManager.notifyPhaseCompleted(
+                        title = if (current.mode == FocusMode.POMODORO) "Focus round complete" else "Focus complete",
+                        body = if (current.mode == FocusMode.POMODORO) {
+                            "Time for a ${nextSession.plannedDurationSec / 60}m break."
+                        } else {
+                            "Saved ${completedDur / 60}m of ${current.subjectTag ?: "Study"}."
+                        },
+                    )
                 }
-                if (nextSession.state != FocusSessionState.RUNNING) break
+                if (nextSession.state != FocusSessionState.RUNNING) {
+                    notificationManager.cancelOngoingTimer()
+                    break
+                }
             }
         }
     }
@@ -911,5 +973,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val backupStatusMessage: String?,
         val groupRoom: RoomLeaderboardResponse?,
         val groupStatusMessage: String?,
+        val onboardingProfile: OnboardingProfile,
     )
 }

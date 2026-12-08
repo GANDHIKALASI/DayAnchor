@@ -49,6 +49,7 @@ fun SettingsAndGroupsSheet(
     onLeaveGroup: () -> Unit,
     onClearFocusHistory: () -> Unit,
     onClearBlockHistory: () -> Unit,
+    onReopenOnboarding: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -242,6 +243,15 @@ fun SettingsAndGroupsSheet(
                 TextButton(onClick = onClearBlockHistory, modifier = Modifier.weight(1f)) {
                     Text("Clear shield events")
                 }
+            }
+            OutlinedButton(
+                onClick = {
+                    onDismiss()
+                    onReopenOnboarding()
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("Update study track & onboarding")
             }
         }
     }

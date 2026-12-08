@@ -25,6 +25,7 @@ import com.dayanchor.app.domain.policy.FocusMode
 import com.dayanchor.app.domain.policy.FocusSchedule
 import com.dayanchor.app.domain.policy.FocusSession
 import com.dayanchor.app.domain.policy.FocusSessionState
+import com.dayanchor.app.domain.policy.OnboardingProfile
 import com.dayanchor.app.domain.policy.PomodoroConfig
 import com.dayanchor.app.domain.policy.Rule
 import com.dayanchor.app.domain.policy.RuleKind
@@ -162,6 +163,7 @@ class LocalStateStore(private val context: Context) {
     private val keySchedules = stringPreferencesKey("focus_schedules_json")
     private val keyCategoryOverrides = stringPreferencesKey("app_category_overrides_json")
     private val keyFocusGroupConfig = stringPreferencesKey("focus_group_config_json")
+    private val keyOnboardingProfile = stringPreferencesKey("onboarding_profile_json")
 
     val ruleSnapshot: Flow<RuleSnapshot> = context.dayAnchorDataStore.data.map { prefs ->
         val raw = prefs[keyRuleSnapshot]
@@ -257,6 +259,15 @@ class LocalStateStore(private val context: Context) {
         }
     }
 
+    val onboardingProfile: Flow<OnboardingProfile> = context.dayAnchorDataStore.data.map { prefs ->
+        val raw = prefs[keyOnboardingProfile]
+        if (raw != null) {
+            runCatching { json.decodeFromString<OnboardingProfile>(raw) }.getOrElse { OnboardingProfile() }
+        } else {
+            OnboardingProfile()
+        }
+    }
+
     suspend fun saveRuleSnapshot(snapshot: RuleSnapshot) {
         context.dayAnchorDataStore.edit { prefs ->
             prefs[keyRuleSnapshot] = json.encodeToString(snapshot)
@@ -320,6 +331,12 @@ class LocalStateStore(private val context: Context) {
     suspend fun saveFocusGroupConfig(config: FocusGroupConfig) {
         context.dayAnchorDataStore.edit { prefs ->
             prefs[keyFocusGroupConfig] = json.encodeToString(config)
+        }
+    }
+
+    suspend fun saveOnboardingProfile(profile: OnboardingProfile) {
+        context.dayAnchorDataStore.edit { prefs ->
+            prefs[keyOnboardingProfile] = json.encodeToString(profile)
         }
     }
 
