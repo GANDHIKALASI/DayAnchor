@@ -20,6 +20,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.dayanchor.app.domain.media.StudyAppearancePrefs
 import com.dayanchor.app.domain.policy.FocusMode
+import com.dayanchor.app.domain.policy.FocusSchedule
 import com.dayanchor.app.domain.policy.FocusSession
 import com.dayanchor.app.domain.policy.FocusSessionState
 import com.dayanchor.app.domain.policy.PomodoroConfig
@@ -147,6 +148,7 @@ class LocalStateStore(private val context: Context) {
     private val keyAppearancePrefs = stringPreferencesKey("appearance_prefs_json")
     private val keyYouTubeStudyConfig = stringPreferencesKey("youtube_study_config_json")
     private val keyWebsitePolicyConfig = stringPreferencesKey("website_policy_config_json")
+    private val keySchedules = stringPreferencesKey("focus_schedules_json")
 
     val ruleSnapshot: Flow<RuleSnapshot> = context.dayAnchorDataStore.data.map { prefs ->
         val raw = prefs[keyRuleSnapshot]
@@ -215,6 +217,15 @@ class LocalStateStore(private val context: Context) {
         }
     }
 
+    val schedules: Flow<List<FocusSchedule>> = context.dayAnchorDataStore.data.map { prefs ->
+        val raw = prefs[keySchedules]
+        if (raw != null) {
+            runCatching { json.decodeFromString<List<FocusSchedule>>(raw) }.getOrElse { emptyList() }
+        } else {
+            emptyList()
+        }
+    }
+
     suspend fun saveRuleSnapshot(snapshot: RuleSnapshot) {
         context.dayAnchorDataStore.edit { prefs ->
             prefs[keyRuleSnapshot] = json.encodeToString(snapshot)
@@ -260,6 +271,12 @@ class LocalStateStore(private val context: Context) {
     suspend fun saveWebsitePolicyConfig(config: WebsitePolicyConfig) {
         context.dayAnchorDataStore.edit { prefs ->
             prefs[keyWebsitePolicyConfig] = json.encodeToString(config)
+        }
+    }
+
+    suspend fun saveSchedules(schedules: List<FocusSchedule>) {
+        context.dayAnchorDataStore.edit { prefs ->
+            prefs[keySchedules] = json.encodeToString(schedules)
         }
     }
 

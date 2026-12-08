@@ -158,6 +158,7 @@ private fun DayAnchorRoot(
                     onAddWholeAppRule = viewModel::addWholeAppRule,
                     onRemoveRule = viewModel::removeRule,
                     onClearBlockHistory = viewModel::clearBlockHistory,
+                    onAddDailyLimitRule = viewModel::addDailyLimitRule,
                     onToggleYouTubeStudyMode = viewModel::toggleYouTubeStudyMode,
                     onAddYouTubeChannel = viewModel::addYouTubeStudyChannel,
                     onRemoveYouTubeChannel = viewModel::removeYouTubeStudyChannel,
@@ -172,7 +173,14 @@ private fun DayAnchorRoot(
                 )
             }
             composable(TopDestination.PLAN.route) {
-                PlanScreen()
+                PlanScreen(
+                    uiState = uiState,
+                    onAddSchedule = viewModel::addSchedule,
+                    onToggleSchedule = viewModel::toggleSchedule,
+                    onSnoozeSchedule = { id -> viewModel.snoozeSchedule(id, 15) },
+                    onClearSnooze = viewModel::clearSnooze,
+                    onRemoveSchedule = viewModel::removeSchedule,
+                )
             }
             composable(TopDestination.PROGRESS.route) {
                 ProgressScreen(uiState = uiState)

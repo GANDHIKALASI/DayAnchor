@@ -3,60 +3,325 @@ package com.dayanchor.app.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.dayanchor.app.domain.policy.FocusSchedule
+import com.dayanchor.app.domain.policy.ScheduleEvaluator
 import com.dayanchor.app.ui.DayAnchorUiState
+import java.util.UUID
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PlanScreen(
+    uiState: DayAnchorUiState,
+    onAddSchedule: (FocusSchedule) -> Unit,
+    onToggleSchedule: (String) -> Unit,
+    onSnoozeSchedule: (String) -> Unit,
+    onClearSnooze: (String) -> Unit,
+    onRemoveSchedule: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var showAddDialog by remember { mutableStateOf(false) }
+    val nowMs = System.currentTimeMillis()
+    val snoozedSchedule = uiState.schedules.firstOrNull {
+        it.enabled && it.snoozedUntilEpochMs != null && it.snoozedUntilEpochMs > nowMs
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(
-            text = "Plan",
-            style = MaterialTheme.typography.headlineMedium,
-        )
-        Card(
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            Text(
+                text = "Plan",
+                style = MaterialTheme.typography.headlineMedium,
+            )
+            OutlinedButton(
+                onClick = { showAddDialog = true },
+                shape = RoundedCornerShape(12.dp),
             ) {
-                Text(
-                    text = "No scheduled focus blocks yet",
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    text = "Weekly recurring schedules and break recovery arrive in the next DA-07 slice.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Icon(Icons.Outlined.Add, contentDescription = null)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Add schedule")
+            }
+        }
+
+        if (uiState.activeSchedule != null) {
+            val active = uiState.activeSchedule
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "Active schedule: ${active.label}",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                    Text(
+                        text = "${ScheduleEvaluator.formatMinutesOfDay(active.startMinutesOfDay)} – " +
+                            ScheduleEvaluator.formatMinutesOfDay(active.endMinutesOfDay),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                    OutlinedButton(onClick = { onSnoozeSchedule(active.id) }) {
+                        Text("Snooze 15m")
+                    }
+                }
+            }
+        } else if (snoozedSchedule != null) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Paused: ${snoozedSchedule.label}",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                        Text(
+                            text = "Snoozed for 15m",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                    }
+                    TextButton(onClick = { onClearSnooze(snoozedSchedule.id) }) {
+                        Text("Resume")
+                    }
+                }
+            }
+        }
+
+        if (uiState.schedules.isEmpty()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = "No scheduled focus blocks yet",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        text = "Tap Add schedule to set recurring study windows that automatically activate Scheduled protection rules.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        } else {
+            uiState.schedules.forEach { schedule ->
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(text = schedule.label, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                text = "${ScheduleEvaluator.formatMinutesOfDay(schedule.startMinutesOfDay)} – " +
+                                    ScheduleEvaluator.formatMinutesOfDay(schedule.endMinutesOfDay),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = formatWeekdays(schedule.daysOfWeek),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        IconButton(onClick = { onRemoveSchedule(schedule.id) }) {
+                            Icon(
+                                imageVector = Icons.Outlined.DeleteOutline,
+                                contentDescription = "Remove ${schedule.label}",
+                            )
+                        }
+                        Switch(
+                            checked = schedule.enabled,
+                            onCheckedChange = { onToggleSchedule(schedule.id) },
+                            modifier = Modifier.semantics {
+                                contentDescription = "Toggle ${schedule.label} schedule"
+                            },
+                        )
+                    }
+                }
             }
         }
     }
+
+    if (showAddDialog) {
+        var label by remember { mutableStateOf("Morning Study") }
+        var selectedDays by remember { mutableStateOf(setOf(1, 2, 3, 4, 5)) }
+        var windowPair by remember { mutableStateOf((9 * 60) to (11 * 60)) }
+
+        val candidate = FocusSchedule(
+            id = UUID.randomUUID().toString(),
+            label = label.trim().ifEmpty { "Study Block" },
+            daysOfWeek = selectedDays,
+            startMinutesOfDay = windowPair.first,
+            endMinutesOfDay = windowPair.second,
+            enabled = true,
+        )
+        val hasOverlap = ScheduleEvaluator.hasOverlap(candidate, uiState.schedules)
+
+        AlertDialog(
+            onDismissRequest = { showAddDialog = false },
+            title = { Text("New focus schedule") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = label,
+                        onValueChange = { label = it },
+                        singleLine = true,
+                        label = { Text("Label") },
+                    )
+                    Text("Days", style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(
+                            1 to "Mon",
+                            2 to "Tue",
+                            3 to "Wed",
+                            4 to "Thu",
+                            5 to "Fri",
+                            6 to "Sat",
+                            7 to "Sun",
+                        ).forEach { (iso, name) ->
+                            FilterChip(
+                                selected = iso in selectedDays,
+                                onClick = {
+                                    selectedDays = if (iso in selectedDays) {
+                                        selectedDays - iso
+                                    } else {
+                                        selectedDays + iso
+                                    }
+                                },
+                                label = { Text(name) },
+                            )
+                        }
+                    }
+                    Text("Time window", style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            (6 * 60) to (8 * 60),
+                            (9 * 60) to (11 * 60),
+                            (14 * 60) to (17 * 60),
+                            (20 * 60) to (22 * 60),
+                            (22 * 60) to (6 * 60),
+                        ).forEach { pair ->
+                            val text = "${ScheduleEvaluator.formatMinutesOfDay(pair.first)}–" +
+                                ScheduleEvaluator.formatMinutesOfDay(pair.second)
+                            FilterChip(
+                                selected = windowPair == pair,
+                                onClick = { windowPair = pair },
+                                label = { Text(text) },
+                            )
+                        }
+                    }
+                    if (hasOverlap) {
+                        Text(
+                            text = "Note: overlaps with an existing schedule on at least one day.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.secondary,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = selectedDays.isNotEmpty(),
+                    onClick = {
+                        onAddSchedule(candidate)
+                        showAddDialog = false
+                    },
+                ) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddDialog = false }) {
+                    Text("Cancel")
+                }
+            },
+        )
+    }
+}
+
+private fun formatWeekdays(days: Set<Int>): String {
+    val names = mapOf(1 to "Mon", 2 to "Tue", 3 to "Wed", 4 to "Thu", 5 to "Fri", 6 to "Sat", 7 to "Sun")
+    return days.sorted().mapNotNull { names[it] }.joinToString(" · ")
 }
 
 @Composable

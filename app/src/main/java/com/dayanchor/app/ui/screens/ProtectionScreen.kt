@@ -66,6 +66,7 @@ fun ProtectionScreen(
     onAddWholeAppRule: (InstalledAppInfo, RuleScope) -> Unit,
     onRemoveRule: (String) -> Unit,
     onClearBlockHistory: () -> Unit,
+    onAddDailyLimitRule: (InstalledAppInfo, Int) -> Unit,
     onToggleYouTubeStudyMode: (Boolean) -> Unit,
     onAddYouTubeChannel: (String) -> Unit,
     onRemoveYouTubeChannel: (String) -> Unit,
@@ -81,9 +82,11 @@ fun ProtectionScreen(
 ) {
     val selectiveRules = uiState.ruleSnapshot.rules.filter { it.kind == RuleKind.SELECTIVE_VIEWER }
     val wholeAppRules = uiState.ruleSnapshot.rules.filter { it.kind == RuleKind.WHOLE_APP }
+    val dailyLimitRules = uiState.ruleSnapshot.rules.filter { it.kind == RuleKind.DAILY_LIMIT }
     val strictLocked = uiState.session.isStrictLockedNow
 
     var showAppPicker by remember { mutableStateOf(false) }
+    var showLimitPicker by remember { mutableStateOf(false) }
     var showAddChannelDialog by remember { mutableStateOf(false) }
     var showAddBlockedDomainDialog by remember { mutableStateOf(false) }
     var showAddStudyDomainDialog by remember { mutableStateOf(false) }
@@ -257,6 +260,62 @@ fun ProtectionScreen(
                 RuleCard(
                     rule = rule,
                     usableHint = "Shows DayAnchor shield when ${scopeLabel(rule.scope).lowercase()}.",
+                    serviceConnected = uiState.protectionHealth.serviceConnected,
+                    removable = true,
+                    enabledControls = !strictLocked,
+                    onToggle = { onToggleRule(rule.id) },
+                    onCycleScope = { onCycleScope(rule.id) },
+                    onRemove = { onRemoveRule(rule.id) },
+                )
+            }
+        }
+
+        // B06: Daily app limits section
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = "Daily app limits",
+                style = MaterialTheme.typography.titleLarge,
+            )
+            OutlinedButton(
+                onClick = { showLimitPicker = true },
+                enabled = !strictLocked,
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Icon(Icons.Outlined.Add, contentDescription = null)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Add limit")
+            }
+        }
+        if (dailyLimitRules.isEmpty()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            ) {
+                Text(
+                    text = if (uiState.protectionHealth.usageAccessEnabled) {
+                        "No daily app limits set. Tap Add limit to set a daily minute quota."
+                    } else {
+                        "Grant Usage access above to track and enforce daily app limits."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(16.dp),
+                )
+            }
+        } else {
+            dailyLimitRules.forEach { rule ->
+                val usedMin = uiState.ruleSnapshot.dailyUsageMinutesByPackage[rule.packageName] ?: 0
+                val limitMin = rule.dailyLimitMinutes ?: 30
+                val remainingMin = (limitMin - usedMin).coerceAtLeast(0)
+                RuleCard(
+                    rule = rule,
+                    usableHint = "Used ${usedMin}m / ${limitMin}m today · ${remainingMin}m remaining.",
                     serviceConnected = uiState.protectionHealth.serviceConnected,
                     removable = true,
                     enabledControls = !strictLocked,
@@ -501,6 +560,80 @@ fun ProtectionScreen(
                                 .clickable {
                                     onAddWholeAppRule(appInfo, selectedScope)
                                     showAppPicker = false
+                                }
+                                .padding(vertical = 12.dp),
+                        ) {
+                            Text(text = appInfo.label, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                text = appInfo.packageName,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        HorizontalDivider()
+                    }
+                }
+            }
+        }
+    }
+
+    if (showLimitPicker) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        var query by remember { mutableStateOf("") }
+        var limitMin by remember { mutableStateOf(30) }
+
+        val filteredApps = remember(uiState.installedApps, query) {
+            val q = query.trim().lowercase()
+            if (q.isEmpty()) uiState.installedApps
+            else uiState.installedApps.filter {
+                it.label.lowercase().contains(q) || it.packageName.lowercase().contains(q)
+            }
+        }
+
+        ModalBottomSheet(
+            onDismissRequest = { showLimitPicker = false },
+            sheetState = sheetState,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = "Set daily app limit",
+                    style = MaterialTheme.typography.titleLarge,
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(15, 30, 60, 90).forEach { mins ->
+                        FilterChip(
+                            selected = limitMin == mins,
+                            onClick = { limitMin = mins },
+                            label = { Text("${mins}m / day") },
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                    placeholder = { Text("Search installed apps") },
+                )
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(300.dp),
+                ) {
+                    items(filteredApps, key = { it.packageName }) { appInfo ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onAddDailyLimitRule(appInfo, limitMin)
+                                    showLimitPicker = false
                                 }
                                 .padding(vertical = 12.dp),
                         ) {
