@@ -17,6 +17,12 @@ import com.dayanchor.app.data.local.InstalledAppInfo
 import com.dayanchor.app.data.local.InstalledAppsRepository
 import com.dayanchor.app.data.local.LocalStateStore
 import com.dayanchor.app.data.local.UsageQuotaRepository
+import com.dayanchor.app.domain.insights.AppCategory
+import com.dayanchor.app.domain.insights.AppUsageSummary
+import com.dayanchor.app.domain.insights.CategoryBreakdown
+import com.dayanchor.app.domain.insights.DayFocusTotal
+import com.dayanchor.app.domain.insights.InsightsCalculator
+import com.dayanchor.app.domain.insights.SubjectFocusTotal
 import com.dayanchor.app.domain.media.FocusSoundId
 import com.dayanchor.app.domain.media.StudyAppearancePrefs
 import com.dayanchor.app.domain.media.StudyThemeId
@@ -73,6 +79,12 @@ data class DayAnchorUiState(
     val websitePolicyConfig: WebsitePolicyConfig = WebsitePolicyConfig(),
     val schedules: List<FocusSchedule> = emptyList(),
     val activeSchedule: FocusSchedule? = null,
+    val streakDays: Int = 0,
+    val subjectTotals: List<SubjectFocusTotal> = emptyList(),
+    val last7DaysFocus: List<DayFocusTotal> = emptyList(),
+    val appUsageList: List<AppUsageSummary> = emptyList(),
+    val categoryBreakdown: CategoryBreakdown = CategoryBreakdown(),
+    val appCategoryOverrides: Map<String, AppCategory> = emptyMap(),
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -110,15 +122,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         store.youtubeStudyConfig,
         store.websitePolicyConfig,
         store.schedules,
-    ) { ytStudy, webPolicy, schedules ->
-        Triple(ytStudy, webPolicy, schedules)
+        store.appCategoryOverrides,
+    ) { ytStudy, webPolicy, schedules, catOverrides ->
+        StudyWebSchedState(ytStudy, webPolicy, schedules, catOverrides)
     }
 
     private val progressDataFlow = combine(
         store.subjects,
         store.dailyGoalMinutes,
         focusHistoryDao.observeTotalSecondsForDate(todayKey),
-        focusHistoryDao.observeRecent(20),
+        focusHistoryDao.observeAll(),
         store.appearancePrefs,
         studyAndWebFlow,
     ) { values ->
@@ -129,17 +142,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         @Suppress("UNCHECKED_CAST")
         val history = values[3] as List<FocusHistoryEntity>
         val appearance = values[4] as StudyAppearancePrefs
-        @Suppress("UNCHECKED_CAST")
-        val studyWebSched = values[5] as Triple<YouTubeStudyConfig, WebsitePolicyConfig, List<FocusSchedule>>
+        val studyWebSched = values[5] as StudyWebSchedState
         ProgressData(
             subjects = subjects,
             dailyGoalMinutes = goalMin,
             todayFocusedSeconds = todaySec,
             history = history,
             appearancePrefs = appearance,
-            youtubeStudyConfig = studyWebSched.first,
-            websitePolicyConfig = studyWebSched.second,
-            schedules = studyWebSched.third,
+            youtubeStudyConfig = studyWebSched.ytStudy,
+            websitePolicyConfig = studyWebSched.webPolicy,
+            schedules = studyWebSched.schedules,
+            categoryOverrides = studyWebSched.categoryOverrides,
         )
     }
 
@@ -171,6 +184,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             emptyMap()
         }
+        val labelByPkg = apps.associate { it.packageName to it.label }
+        val appUsageSummaries = usageByPkg.entries
+            .filter { it.value > 0 }
+            .map { (pkg, mins) ->
+                AppUsageSummary(
+                    packageName = pkg,
+                    appLabel = labelByPkg[pkg] ?: pkg,
+                    minutesToday = mins,
+                    category = InsightsCalculator.classifyPackage(pkg, progress.categoryOverrides),
+                )
+            }
+            .sortedByDescending { it.minutesToday }
+            .take(12)
+        val catBreakdown = InsightsCalculator.computeCategoryBreakdown(appUsageSummaries)
+        val todayLocal = LocalDate.now()
+        val streak = InsightsCalculator.computeStreakDays(progress.history, todayLocal)
+        val subjectTotals = InsightsCalculator.computeSubjectTotalsMinutes(progress.history)
+        val last7Days = InsightsCalculator.computeLast7DaysMinutes(progress.history, todayLocal)
         val effectiveSnapshot = rawSnapshot.copy(
             activeFocusActive = session.isFocusProtectionActive,
             activeScheduleActive = activeSched != null,
@@ -197,13 +228,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             subjects = progress.subjects,
             dailyGoalMinutes = progress.dailyGoalMinutes,
             todayFocusedSeconds = progress.todayFocusedSeconds,
-            focusHistory = progress.history,
+            focusHistory = progress.history.take(20),
             installedApps = apps,
             appearancePrefs = progress.appearancePrefs,
             youtubeStudyConfig = progress.youtubeStudyConfig,
             websitePolicyConfig = progress.websitePolicyConfig,
             schedules = progress.schedules,
             activeSchedule = activeSched,
+            streakDays = streak,
+            subjectTotals = subjectTotals,
+            last7DaysFocus = last7Days,
+            appUsageList = appUsageSummaries,
+            categoryBreakdown = catBreakdown,
+            appCategoryOverrides = progress.categoryOverrides,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -427,6 +464,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun removeSchedule(scheduleId: String) {
         val updated = uiState.value.schedules.filterNot { it.id == scheduleId }
         viewModelScope.launch { store.saveSchedules(updated) }
+    }
+
+    fun cycleAppCategory(packageName: String) {
+        val currentOverrides = uiState.value.appCategoryOverrides
+        val currentCat = InsightsCalculator.classifyPackage(packageName, currentOverrides)
+        val nextCat = when (currentCat) {
+            AppCategory.PRODUCTIVE -> AppCategory.DISTRACTING
+            AppCategory.DISTRACTING -> AppCategory.OTHER
+            AppCategory.OTHER -> AppCategory.PRODUCTIVE
+        }
+        viewModelScope.launch {
+            store.saveAppCategoryOverrides(currentOverrides + (packageName to nextCat))
+        }
     }
 
     fun addCustomSubject(rawName: String) {
@@ -693,6 +743,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val pomodoroConfig: PomodoroConfig,
     )
 
+    private data class StudyWebSchedState(
+        val ytStudy: YouTubeStudyConfig,
+        val webPolicy: WebsitePolicyConfig,
+        val schedules: List<FocusSchedule>,
+        val categoryOverrides: Map<String, AppCategory>,
+    )
+
     private data class ProgressData(
         val subjects: List<String>,
         val dailyGoalMinutes: Int,
@@ -702,5 +759,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val youtubeStudyConfig: YouTubeStudyConfig,
         val websitePolicyConfig: WebsitePolicyConfig,
         val schedules: List<FocusSchedule>,
+        val categoryOverrides: Map<String, AppCategory>,
     )
 }

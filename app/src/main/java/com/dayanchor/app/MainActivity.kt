@@ -183,7 +183,11 @@ private fun DayAnchorRoot(
                 )
             }
             composable(TopDestination.PROGRESS.route) {
-                ProgressScreen(uiState = uiState)
+                ProgressScreen(
+                    uiState = uiState,
+                    onCycleAppCategory = viewModel::cycleAppCategory,
+                    onOpenUsageAccessSettings = onOpenUsageAccessSettings,
+                )
             }
         }
     }
