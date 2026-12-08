@@ -19,9 +19,13 @@ DayAnchor is in active development on Android (minimum Android 8.0 / API 26, tar
 
 ### Screenshots (current Android build)
 
-| Today | Active Focus | Protection | Whole-app Shield |
+| Today | Active Focus | Plan | Progress |
 |---|---|---|---|
-| ![DayAnchor Today screen showing focus duration, subject chips, and active protection status](docs/screenshots/today_active_light.png) | ![DayAnchor Active Focus timer screen](docs/screenshots/active_focus_light.png) | ![DayAnchor Protection screen showing Enforcement health and selective Reels & Shorts toggles](docs/screenshots/protection_light.png) | ![DayAnchor BlockedShieldActivity pausing a blocked app with remaining focus time](docs/screenshots/blocked_shield_light.png) |
+| ![DayAnchor Today screen showing Countdown, Stopwatch, Pomodoro, Strict Mode, and Theme & Sound](docs/screenshots/today_v2_light.png) | ![DayAnchor Active Focus timer screen](docs/screenshots/active_focus_light.png) | ![DayAnchor Plan screen with recurring focus schedules](docs/screenshots/plan_light.png) | ![DayAnchor Progress screen with 7-day chart, streak, and screen time](docs/screenshots/progress_light.png) |
+
+| Protection | Whole-app Shield |
+|---|---|
+| ![DayAnchor Protection screen showing Enforcement health and selective Reels & Shorts toggles](docs/screenshots/protection_light.png) | ![DayAnchor BlockedShieldActivity pausing a blocked app with remaining focus time](docs/screenshots/blocked_shield_light.png) |
 
 ## Install and check protection
 

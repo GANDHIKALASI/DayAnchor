@@ -72,6 +72,7 @@ Use `PLANNED`, `READY`, `IN PROGRESS`, `IMPLEMENTED`, `VERIFIED`, `BLOCKED`, `RE
 | BUILD-06 · 2026-12-08 | `app-debug.apk` (`d4e389b1e9bc0e5385e3c4a02f263f926ffba15b80f7d99084becf678f1c8764`), no device | `./gradlew testDebugUnitTest assembleDebug --no-daemon` passed (45 tasks, 29/29 unit tests including 3 `ScheduleAndQuotaTest` cases). `adb devices -l` empty at finish; device install pending reconnect. | `app/build/test-results/testDebugUnitTest/TEST-*.xml` |
 | BUILD-07 · 2026-12-08 | `app-debug.apk` (`57e7fa291cc7d20eb755382a85946be7ea0ec2de65231dcb0da8b69be8591d5b`), no device | `./gradlew testDebugUnitTest assembleDebug --no-daemon` passed (45 tasks, 32/32 unit tests including 3 `InsightsCalculatorTest` cases). | `app/build/test-results/testDebugUnitTest/TEST-*.xml` |
 | BUILD-08 · 2026-12-08 | `app-debug.apk` (`f5437ce1feca6cc2a5b249870fb1b9a59dac8366f3fb5969ce7a954fe6837380`), no device | `./gradlew testDebugUnitTest assembleDebug --no-daemon` passed (45 tasks, 34/34 unit tests including 2 `BackupSerializerTest` cases). | `app/build/test-results/testDebugUnitTest/TEST-*.xml` |
+| DEVICE-02 · 2026-12-08 | `24066PC95I` (Android 16), `app-debug.apk` (`f5437ce...`) | Installed `DA-01`–`DA-13` build on `24066PC95I`. Verified Today (`Countdown`/`Stopwatch`/`Pomodoro` + `Strict Mode`), `Aurora Forest` + `Soft Rain` playback, `Plan`, and `Progress` UI. | `docs/screenshots/today_v2_light.png`, `plan_light.png`, `progress_light.png` |
 
 ## Decisions and blockers
 
