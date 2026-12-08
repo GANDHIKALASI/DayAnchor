@@ -70,19 +70,7 @@ class InstagramViewerAdapter : AccessibilityViewerDetector {
         appVersionName: String?,
         nowMs: Long,
     ): ForegroundContext? {
-        // 1. Never interfere with DMs, inbox, or message composer.
-        val inDirectOrComposer = nodes.any { node ->
-            node.isVisibleToUser && node.viewId in SAFE_DIRECT_IDS
-        }
-        if (inDirectOrComposer) return null
-
-        // 2. Never interfere when Home feed tab is actively selected.
-        val feedTabSelected = nodes.any { node ->
-            node.viewId == ID_FEED_TAB && node.isSelected
-        }
-        if (feedTabSelected) return null
-
-        // 3. Reels tab selected + clips container visible.
+        // 1. Check if Reels tab is actively selected with the clips container on screen.
         val clipsTabSelected = nodes.any { node ->
             node.viewId == ID_CLIPS_TAB && node.isSelected
         }
@@ -90,6 +78,36 @@ class InstagramViewerAdapter : AccessibilityViewerDetector {
             node.viewId in VIEWER_CONTAINER_IDS &&
                 node.isSubstantiallyOnScreen(screenWidth, screenHeight)
         }
+        val hasActionBar = nodes.any { node ->
+            node.viewId == ID_CLIPS_VIEWER_ACTION_BAR && node.isVisibleToUser
+        }
+        val inDirectOrComposer = nodes.any { node ->
+            node.isVisibleToUser && node.viewId in SAFE_DIRECT_IDS
+        }
+        val feedTabSelected = nodes.any { node ->
+            node.viewId == ID_FEED_TAB && node.isSelected
+        }
+
+        // Full-screen Reels viewer opened from DM link, Home feed, or Profile
+        // (background feed_tab or direct_thread_header can remain attached in backstack).
+        if (clipsOnScreen && hasActionBar) {
+            return ForegroundContext(
+                packageName = PACKAGE_NAME,
+                appVersionName = appVersionName,
+                viewerId = if (clipsTabSelected) "instagram_reels_tab" else "instagram_reels_viewer",
+                confidence = 0.94f,
+                isVisibleInForeground = true,
+                eventTimestampMs = nowMs,
+            )
+        }
+
+        // Never interfere with DMs, inbox, or message composer when not in full-screen Reels viewer.
+        if (inDirectOrComposer) return null
+
+        // Never interfere when Home feed tab is actively selected without full-screen Reels action bar.
+        if (feedTabSelected) return null
+
+        // Reels tab selected + clips container visible.
         if (clipsTabSelected && clipsOnScreen) {
             return ForegroundContext(
                 packageName = PACKAGE_NAME,
@@ -101,16 +119,13 @@ class InstagramViewerAdapter : AccessibilityViewerDetector {
             )
         }
 
-        // 4. Full-screen Reels viewer opened from DM link, profile, or Home feed.
-        val hasActionBar = nodes.any { node ->
-            node.viewId == ID_CLIPS_VIEWER_ACTION_BAR && node.isVisibleToUser
-        }
-        if (clipsOnScreen && (hasActionBar || !clipsTabSelected)) {
+        // Fallback full-screen Reels viewer when neither Home feed nor DM composer is active.
+        if (clipsOnScreen && !clipsTabSelected) {
             return ForegroundContext(
                 packageName = PACKAGE_NAME,
                 appVersionName = appVersionName,
                 viewerId = "instagram_reels_viewer",
-                confidence = 0.92f,
+                confidence = 0.90f,
                 isVisibleInForeground = true,
                 eventTimestampMs = nowMs,
             )
@@ -165,18 +180,22 @@ class YouTubeViewerAdapter : AccessibilityViewerDetector {
         appVersionName: String?,
         nowMs: Long,
     ): ForegroundContext? {
-        // 1. Never block normal video/lecture playback.
-        val normalPlayerVisible = nodes.any { node ->
-            node.isVisibleToUser && node.viewId in NORMAL_WATCH_IDS
-        }
-        if (normalPlayerVisible) return null
-
-        // 2. Detect active full-screen Shorts player on screen.
+        // 1. Detect active full-screen Shorts player on screen.
         val shortsOnScreen = nodes.any { node ->
             node.viewId in SHORTS_PLAYER_IDS &&
                 node.isSubstantiallyOnScreen(screenWidth, screenHeight)
         }
         if (!shortsOnScreen) return null
+
+        // 2. Never block normal full/landscape/inline video playback (ignore small docked miniplayer).
+        val normalPlayerSubstantial = nodes.any { node ->
+            node.isVisibleToUser &&
+                node.viewId in NORMAL_WATCH_IDS &&
+                (screenWidth <= 0 || screenHeight <= 0 ||
+                    ((node.right - node.left) >= screenWidth * 0.5f &&
+                        (node.bottom - node.top) >= screenHeight * 0.22f))
+        }
+        if (normalPlayerSubstantial) return null
 
         return ForegroundContext(
             packageName = PACKAGE_NAME,
@@ -200,6 +219,8 @@ class YouTubeViewerAdapter : AccessibilityViewerDetector {
             "com.google.android.youtube:id/reel_watch_fragment_root",
             "com.google.android.youtube:id/reel_watch_player",
             "com.google.android.youtube:id/reel_recycler",
+            "com.google.android.youtube:id/reel_player_page_container",
+            "com.google.android.youtube:id/shorts_video_player_container",
         )
     }
 }

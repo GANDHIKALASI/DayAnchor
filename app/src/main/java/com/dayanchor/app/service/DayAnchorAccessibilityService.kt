@@ -127,7 +127,8 @@ class DayAnchorAccessibilityService : AccessibilityService() {
         if (event == null) return
         val eventType = event.eventType
         if (eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-            eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+            eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED &&
+            eventType != AccessibilityEvent.TYPE_VIEW_SCROLLED
         ) {
             return
         }
@@ -150,18 +151,23 @@ class DayAnchorAccessibilityService : AccessibilityService() {
             dailyUsageMinutesByPackage = cachedUsageMinutes,
         )
 
-        // B08: Check all visible application windows (covers split-screen / floating windows).
-        val visibleAppPackages = windows
+        // B08: Check all visible application windows (covers split-screen / floating windows),
+        // falling back to the event package + rootInActiveWindow when windows() is empty.
+        val visibleAppWindows = windows
             ?.asSequence()
             ?.filter { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }
-            ?.mapNotNull { it.root?.packageName?.toString()?.trim() }
-            ?.filter { it.isNotEmpty() && it !in PolicyEvaluator.EXEMPT_PACKAGES }
-            ?.distinct()
+            ?.mapNotNull { window ->
+                val root = window.root
+                val pkg = root?.packageName?.toString()?.trim().orEmpty()
+                if (pkg.isEmpty() || pkg in PolicyEvaluator.EXEMPT_PACKAGES) null else pkg to root
+            }
+            ?.distinctBy { it.first }
             ?.toList()
-            ?: listOf(packageName)
+            ?.ifEmpty { null }
+            ?: listOf(packageName to rootInActiveWindow)
 
-        for (pkg in visibleAppPackages) {
-            val context = buildForegroundContext(pkg, snapshot, nowMs)
+        for ((pkg, windowRoot) in visibleAppWindows) {
+            val context = buildForegroundContext(pkg, windowRoot ?: rootInActiveWindow, snapshot, nowMs)
             when (val decision = evaluator.evaluate(snapshot, context, nowMs)) {
                 is PermitOrBlock.BlockWholeApp -> {
                     Log.i(TAG, "BlockWholeApp pkg=$pkg reason=${decision.reasonCode}")
@@ -169,19 +175,26 @@ class DayAnchorAccessibilityService : AccessibilityService() {
                     return
                 }
                 is PermitOrBlock.CloseViewer -> {
-                    handleCloseViewer(decision, nowMs)
+                    handleCloseViewer(decision, visibleAppWindows.map { it.first }, nowMs)
                     return
                 }
                 is PermitOrBlock.Permit -> {
                     if (pkg == packageName) {
-                        evaluateStudyAndWebsitePolicies(pkg, nowMs)
+                        evaluateStudyAndWebsitePolicies(pkg, windowRoot ?: rootInActiveWindow, nowMs)
                     }
                 }
             }
         }
     }
 
-    private fun evaluateStudyAndWebsitePolicies(packageName: String, nowMs: Long) {
+    private fun evaluateStudyAndWebsitePolicies(
+        packageName: String,
+        windowRoot: android.view.accessibility.AccessibilityNodeInfo?,
+        nowMs: Long,
+    ) {
+        val root = windowRoot ?: rootInActiveWindow ?: return
+        if (root.packageName?.toString() != packageName) return
+
         if (packageName in SUPPORTED_BROWSER_PACKAGES) {
             val webCfg = websitePolicyConfig
             val hasActiveWebPolicy = webCfg.blockAdultSites ||
@@ -189,8 +202,6 @@ class DayAnchorAccessibilityService : AccessibilityService() {
                 webCfg.browserStudyModeEnabled
             if (!hasActiveWebPolicy) return
 
-            val root = rootInActiveWindow ?: return
-            if (root.packageName?.toString() != packageName) return
             val urlText = extractBrowserUrlText(root) ?: return
             when (val webDecision = WebsitePolicyEvaluator.evaluate(webCfg, urlText)) {
                 is WebsiteDecision.Block -> {
@@ -207,8 +218,6 @@ class DayAnchorAccessibilityService : AccessibilityService() {
         }
 
         if (packageName == YouTubeViewerAdapter.PACKAGE_NAME && youtubeStudyConfig.enabled) {
-            val root = rootInActiveWindow ?: return
-            if (root.packageName?.toString() != packageName) return
             val watchNodes = root.findAccessibilityNodeInfosByViewId("com.google.android.youtube:id/watch_player")
             val watchingVideo = watchNodes?.any { it.isVisibleToUser } == true
             if (watchingVideo) {
@@ -286,6 +295,7 @@ class DayAnchorAccessibilityService : AccessibilityService() {
 
     private fun buildForegroundContext(
         packageName: String,
+        windowRoot: android.view.accessibility.AccessibilityNodeInfo?,
         snapshot: RuleSnapshot,
         nowMs: Long,
     ): ForegroundContext {
@@ -294,7 +304,7 @@ class DayAnchorAccessibilityService : AccessibilityService() {
             it.enabled && it.packageName == packageName && it.kind == RuleKind.SELECTIVE_VIEWER
         }
         if (adapter != null && hasSelectiveRule) {
-            val root = rootInActiveWindow
+            val root = windowRoot ?: rootInActiveWindow
             if (root != null && root.packageName?.toString() == packageName) {
                 val metrics = resources.displayMetrics
                 val nodes = collectUiNodeSnapshots(root, adapter.targetViewIds)
@@ -320,14 +330,15 @@ class DayAnchorAccessibilityService : AccessibilityService() {
 
     private fun handleCloseViewer(
         decision: PermitOrBlock.CloseViewer,
+        visiblePackages: List<String>,
         nowMs: Long,
     ) {
         val lastAt = lastCloseViewerAtMsByPackage[decision.packageName] ?: 0L
         if (nowMs - lastAt < CLOSE_VIEWER_COOLDOWN_MS) return
 
-        // Re-verify active window package right before acting so stale events never fire Back.
+        // Re-verify active or visible window package right before acting so stale events never fire Back.
         val activePkg = rootInActiveWindow?.packageName?.toString()
-        if (activePkg != decision.packageName) return
+        if (activePkg != decision.packageName && decision.packageName !in visiblePackages) return
 
         lastCloseViewerAtMsByPackage[decision.packageName] = nowMs
         Log.i(TAG, "CloseViewer pkg=${decision.packageName} viewer=${decision.viewerId}")
@@ -411,7 +422,7 @@ class DayAnchorAccessibilityService : AccessibilityService() {
     companion object {
         private const val TAG = "DayAnchorA11y"
         private const val SHIELD_COOLDOWN_MS = 800L
-        private const val CLOSE_VIEWER_COOLDOWN_MS = 1_200L
+        private const val CLOSE_VIEWER_COOLDOWN_MS = 650L
 
         val SUPPORTED_BROWSER_PACKAGES = setOf(
             "com.android.chrome",

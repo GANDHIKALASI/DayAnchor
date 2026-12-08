@@ -57,6 +57,30 @@ class ViewerAdaptersTest {
     }
 
     @Test
+    fun instagramFullscreenReelFromDmOrHomeWithBackgroundBackstackStillDetectsViewer() {
+        val nodes = listOf(
+            UiNodeSnapshot(InstagramViewerAdapter.ID_FEED_TAB, true, true, 66, 2300, 255, 2440),
+            UiNodeSnapshot("com.instagram.android:id/direct_thread_header", true, false, 0, 80, 1080, 200),
+            UiNodeSnapshot(InstagramViewerAdapter.ID_CLIPS_VIEWER_ACTION_BAR, true, false, 0, 80, 1080, 200),
+            UiNodeSnapshot(InstagramViewerAdapter.ID_CLIPS_VIEWER_CONTAINER, true, false, 0, 0, 1080, 2339),
+        )
+        val detected = igAdapter.detect(nodes, screenW, screenH, "457.0.0.55.73", 2_500L)
+        assertNotNull(detected)
+        assertEquals("instagram_reels_viewer", detected?.viewerId)
+    }
+
+    @Test
+    fun youtubeShortsWithDockedMiniplayerStillDetectsShorts() {
+        val nodes = listOf(
+            UiNodeSnapshot("com.google.android.youtube:id/watch_player", true, false, 600, 2050, 1060, 2280),
+            UiNodeSnapshot("com.google.android.youtube:id/reel_watch_fragment_root", true, false, 0, 0, 1080, 2328),
+        )
+        val detected = ytAdapter.detect(nodes, screenW, screenH, "21.47.483", 3_500L)
+        assertNotNull(detected)
+        assertEquals("youtube_shorts_viewer", detected?.viewerId)
+    }
+
+    @Test
     fun youtubeNormalWatchPlayerIsPermitted() {
         val nodes = listOf(
             UiNodeSnapshot("com.google.android.youtube:id/watch_player", true, false, 0, 100, 1080, 720),
