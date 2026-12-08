@@ -17,6 +17,7 @@ import com.dayanchor.app.data.local.FocusHistoryEntity
 import com.dayanchor.app.data.local.InstalledAppInfo
 import com.dayanchor.app.data.local.InstalledAppsRepository
 import com.dayanchor.app.data.local.LocalStateStore
+import com.dayanchor.app.data.local.StudyStampEntity
 import com.dayanchor.app.data.local.UsageQuotaRepository
 import com.dayanchor.app.data.remote.FocusGroupClient
 import com.dayanchor.app.data.remote.FocusGroupConfig
@@ -52,6 +53,7 @@ import com.dayanchor.app.domain.policy.WebsitePolicyConfig
 import com.dayanchor.app.domain.policy.YouTubeStudyConfig
 import com.dayanchor.app.domain.policy.computeProtectionHealth
 import com.dayanchor.app.service.FocusNotificationManager
+import com.dayanchor.app.widget.DayAnchorWidgetProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -99,6 +101,8 @@ data class DayAnchorUiState(
     val groupRoom: RoomLeaderboardResponse? = null,
     val groupStatusMessage: String? = null,
     val onboardingProfile: OnboardingProfile = OnboardingProfile(),
+    val nudgesEnabled: Boolean = true,
+    val studyStamps: List<StudyStampEntity> = emptyList(),
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -106,6 +110,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val store = app.stateStore
     private val blockEventDao = app.database.blockEventDao()
     private val focusHistoryDao = app.database.focusHistoryDao()
+    private val studyStampDao = app.database.studyStampDao()
     private val installedAppsRepo = InstalledAppsRepository(application)
     private val usageQuotaRepo = UsageQuotaRepository(application)
     private val audioEngine = FocusAudioEngine(application)
@@ -150,8 +155,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         backupStatusMessage,
         groupStatusState,
         store.onboardingProfile,
-    ) { backupMsg, groupPair, onboarding ->
-        Triple(backupMsg, groupPair, onboarding)
+        store.nudgesEnabled,
+        studyStampDao.observeRecent(30),
+    ) { backupMsg, groupPair, onboarding, nudges, stamps ->
+        ExtraUiState(backupMsg, groupPair, onboarding, nudges, stamps)
     }
 
     private val progressDataFlow = combine(
@@ -171,8 +178,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val history = values[3] as List<FocusHistoryEntity>
         val appearance = values[4] as StudyAppearancePrefs
         val studyWebSched = values[5] as StudyWebSchedState
-        @Suppress("UNCHECKED_CAST")
-        val extra = values[6] as Triple<String?, Pair<RoomLeaderboardResponse?, String?>, OnboardingProfile>
+        val extra = values[6] as ExtraUiState
         ProgressData(
             subjects = subjects,
             dailyGoalMinutes = goalMin,
@@ -184,10 +190,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             schedules = studyWebSched.schedules,
             categoryOverrides = studyWebSched.categoryOverrides,
             focusGroupConfig = studyWebSched.focusGroupConfig,
-            backupStatusMessage = extra.first,
-            groupRoom = extra.second.first,
-            groupStatusMessage = extra.second.second,
-            onboardingProfile = extra.third,
+            backupStatusMessage = extra.backupMessage,
+            groupRoom = extra.groupPair.first,
+            groupStatusMessage = extra.groupPair.second,
+            onboardingProfile = extra.onboarding,
+            nudgesEnabled = extra.nudgesEnabled,
+            studyStamps = extra.stamps,
         )
     }
 
@@ -281,6 +289,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             groupRoom = progress.groupRoom,
             groupStatusMessage = progress.groupStatusMessage,
             onboardingProfile = progress.onboardingProfile,
+            nudgesEnabled = progress.nudgesEnabled,
+            studyStamps = progress.studyStamps,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -522,6 +532,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun setDailyGoalMinutes(minutes: Int) {
         viewModelScope.launch {
             store.saveDailyGoalMinutes(minutes)
+            DayAnchorWidgetProvider.requestUpdate(app)
+        }
+    }
+
+    fun setNudgesEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            store.saveNudgesEnabled(enabled)
+        }
+    }
+
+    fun addStudyStamp(stampCode: String, note: String) {
+        val subject = uiState.value.session.subjectTag ?: "General Study"
+        viewModelScope.launch(Dispatchers.IO) {
+            studyStampDao.insert(
+                StudyStampEntity(
+                    id = UUID.randomUUID().toString(),
+                    createdAtEpochMs = System.currentTimeMillis(),
+                    localDateKey = todayKey,
+                    subjectTag = subject,
+                    stampCode = stampCode,
+                    note = note.trim(),
+                ),
+            )
+        }
+    }
+
+    fun deleteStudyStamp(id: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            studyStampDao.deleteById(id)
         }
     }
 
@@ -910,6 +949,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     completedNormally = completedNormally,
                 ),
             )
+            DayAnchorWidgetProvider.requestUpdate(app)
         }
     }
 
@@ -959,6 +999,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val focusGroupConfig: FocusGroupConfig,
     )
 
+    private data class ExtraUiState(
+        val backupMessage: String?,
+        val groupPair: Pair<RoomLeaderboardResponse?, String?>,
+        val onboarding: OnboardingProfile,
+        val nudgesEnabled: Boolean,
+        val stamps: List<StudyStampEntity>,
+    )
+
     private data class ProgressData(
         val subjects: List<String>,
         val dailyGoalMinutes: Int,
@@ -974,5 +1022,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val groupRoom: RoomLeaderboardResponse?,
         val groupStatusMessage: String?,
         val onboardingProfile: OnboardingProfile,
+        val nudgesEnabled: Boolean,
+        val studyStamps: List<StudyStampEntity>,
     )
 }

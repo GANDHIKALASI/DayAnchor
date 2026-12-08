@@ -2,4 +2,5 @@
     <string name="app_name">DayAnchor</string>
     <string name="accessibility_service_label">DayAnchor Protection</string>
     <string name="accessibility_service_description">Detects your configured blocked apps and supported short-video viewers on-device so DayAnchor can protect study time without reading messages or recording your screen.</string>
+    <string name="widget_description">Shows today\'s focused minutes and daily study goal progress.</string>
 </resources>

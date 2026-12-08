@@ -153,7 +153,6 @@ class DayAnchorAccessibilityService : AccessibilityService() {
                 handleWholeAppBlock(snapshot, decision, nowMs)
             }
             is PermitOrBlock.CloseViewer -> {
-                Log.i(TAG, "CloseViewer pkg=$packageName viewer=${decision.viewerId}")
                 handleCloseViewer(decision, nowMs)
             }
             is PermitOrBlock.Permit -> {
@@ -311,6 +310,7 @@ class DayAnchorAccessibilityService : AccessibilityService() {
         if (activePkg != decision.packageName) return
 
         lastCloseViewerAtMsByPackage[decision.packageName] = nowMs
+        Log.i(TAG, "CloseViewer pkg=${decision.packageName} viewer=${decision.viewerId}")
         val backSent = performGlobalAction(GLOBAL_ACTION_BACK)
         if (!backSent) return
 

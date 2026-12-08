@@ -3,6 +3,7 @@ package com.dayanchor.app.data.local
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -63,6 +64,16 @@ data class FocusHistoryEntity(
     val completedNormally: Boolean,
 )
 
+@Entity(tableName = "study_stamps")
+data class StudyStampEntity(
+    @PrimaryKey val id: String,
+    val createdAtEpochMs: Long,
+    val localDateKey: String,
+    val subjectTag: String,
+    val stampCode: String,
+    val note: String,
+)
+
 @Dao
 interface BlockEventDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -95,18 +106,34 @@ interface FocusHistoryDao {
     @Query("SELECT COALESCE(SUM(durationSec), 0) FROM focus_history WHERE localDateKey = :dateKey")
     fun observeTotalSecondsForDate(dateKey: String): Flow<Int>
 
+    @Query("SELECT COALESCE(SUM(durationSec), 0) FROM focus_history WHERE localDateKey = :dateKey")
+    suspend fun getTotalSecondsForDate(dateKey: String): Int
+
     @Query("DELETE FROM focus_history")
     suspend fun clearAll()
 }
 
+@Dao
+interface StudyStampDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(stamp: StudyStampEntity)
+
+    @Query("SELECT * FROM study_stamps ORDER BY createdAtEpochMs DESC LIMIT :limit")
+    fun observeRecent(limit: Int = 30): Flow<List<StudyStampEntity>>
+
+    @Query("DELETE FROM study_stamps WHERE id = :id")
+    suspend fun deleteById(id: String)
+}
+
 @Database(
-    entities = [BlockEventEntity::class, FocusHistoryEntity::class],
-    version = 2,
+    entities = [BlockEventEntity::class, FocusHistoryEntity::class, StudyStampEntity::class],
+    version = 3,
     exportSchema = false,
 )
 abstract class DayAnchorDatabase : RoomDatabase() {
     abstract fun blockEventDao(): BlockEventDao
     abstract fun focusHistoryDao(): FocusHistoryDao
+    abstract fun studyStampDao(): StudyStampDao
 
     companion object {
         @Volatile
@@ -131,6 +158,24 @@ abstract class DayAnchorDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `study_stamps` (
+                        `id` TEXT NOT NULL,
+                        `createdAtEpochMs` INTEGER NOT NULL,
+                        `localDateKey` TEXT NOT NULL,
+                        `subjectTag` TEXT NOT NULL,
+                        `stampCode` TEXT NOT NULL,
+                        `note` TEXT NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent(),
+                )
+            }
+        }
+
         fun getInstance(context: Context): DayAnchorDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
@@ -138,7 +183,7 @@ abstract class DayAnchorDatabase : RoomDatabase() {
                     DayAnchorDatabase::class.java,
                     "dayanchor.db",
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { instance = it }
             }
@@ -164,6 +209,7 @@ class LocalStateStore(private val context: Context) {
     private val keyCategoryOverrides = stringPreferencesKey("app_category_overrides_json")
     private val keyFocusGroupConfig = stringPreferencesKey("focus_group_config_json")
     private val keyOnboardingProfile = stringPreferencesKey("onboarding_profile_json")
+    private val keyNudgesEnabled = booleanPreferencesKey("nudges_enabled")
 
     val ruleSnapshot: Flow<RuleSnapshot> = context.dayAnchorDataStore.data.map { prefs ->
         val raw = prefs[keyRuleSnapshot]
@@ -268,6 +314,10 @@ class LocalStateStore(private val context: Context) {
         }
     }
 
+    val nudgesEnabled: Flow<Boolean> = context.dayAnchorDataStore.data.map { prefs ->
+        prefs[keyNudgesEnabled] ?: true
+    }
+
     suspend fun saveRuleSnapshot(snapshot: RuleSnapshot) {
         context.dayAnchorDataStore.edit { prefs ->
             prefs[keyRuleSnapshot] = json.encodeToString(snapshot)
@@ -337,6 +387,12 @@ class LocalStateStore(private val context: Context) {
     suspend fun saveOnboardingProfile(profile: OnboardingProfile) {
         context.dayAnchorDataStore.edit { prefs ->
             prefs[keyOnboardingProfile] = json.encodeToString(profile)
+        }
+    }
+
+    suspend fun saveNudgesEnabled(enabled: Boolean) {
+        context.dayAnchorDataStore.edit { prefs ->
+            prefs[keyNudgesEnabled] = enabled
         }
     }
 

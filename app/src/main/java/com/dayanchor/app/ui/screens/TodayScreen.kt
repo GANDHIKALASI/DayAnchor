@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Anchor
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -71,6 +72,7 @@ fun TodayScreen(
     onOpenProtection: () -> Unit,
     onOpenThemeAndSound: () -> Unit,
     onOpenSettingsAndGroups: () -> Unit,
+    onMuteNudges: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val durations = listOf(15, 25, 45, 60)
@@ -328,6 +330,49 @@ fun TodayScreen(
                         else -> "Start ${uiState.selectedDurationMinutes}m focus"
                     }
                     Text(text = startLabel, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+
+        // F11: Calm study companion nudge (opt-in, mutable)
+        if (uiState.nudgesEnabled && !sessionRunning) {
+            val remainingGoalMin = (uiState.dailyGoalMinutes - focusedMinutesToday).coerceAtLeast(0)
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Anchor,
+                        contentDescription = "DayAnchor companion",
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = if (remainingGoalMin > 0) {
+                                "$remainingGoalMin min left for today's goal"
+                            } else {
+                                "Daily goal reached — nice steady focus"
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                        Text(
+                            text = "Tap Start whenever you're ready for a calm study block.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+                    TextButton(onClick = onMuteNudges) {
+                        Text("Mute")
+                    }
                 }
             }
         }

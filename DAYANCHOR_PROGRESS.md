@@ -7,13 +7,13 @@ Updated 6 December 2026. Keep this file at the repository root and update it whe
 | Field | Current value |
 |---|---|
 | Project | DayAnchor clean-slate Android rebuild |
-| Active phase | P2/P3 (`DA-06` Onboarding `F10` + `DA-07` Ongoing Timer Notification & Phase Alerts `F09`) implemented & unit-tested (35/35 pass). Next: `DA-09` (Facebook & Snapchat `B04`), `DA-11` Nudges/Widget/Stamps (`F11`, `I04`, `I05`), or merge PRs into `main`. |
-| Clean rebuild status | `DA-01`–`DA-08`, `DA-10`, `DA-11` (`I06`, `I07`), `DA-12` (`I08`), and `DA-13` (`S01`–`S04`) compiled (`app-debug.apk`), unit-tested (35/35 pass), and installed on `24066PC95I`. |
+| Active phase | P5 (`DA-11` Study Experience: `F11`, `I04`–`I07`) implemented, unit-tested (35/35 pass), and installed on `24066PC95I`. Next: `DA-09` (Facebook/Snapchat `B04`, `B08`, `B13`) or merge verified branches into `main`. |
+| Clean rebuild status | `DA-01`–`DA-08`, `DA-10`, `DA-11`, `DA-12` (`I08`), and `DA-13` (`S01`–`S04`) compiled (`app-debug.apk`), unit-tested (35/35 pass), and installed on `24066PC95I`. |
 | Existing baseline | Old v0.2 prototype compiled into a signed debug APK. The user rejected its UI and reported that the blocking controls did not actually work in use. |
 | Prior evidence | Old APK signature verified. REA identified the compiled blocking methods, and rule-level and dashboard smoke checks passed. These checks establish packaging and isolated behavior only. |
 | Important evidence gap | No reproducible Instagram or YouTube handset run from the prior workspace. Exact failure reproduction, Android version, social app versions, timestamps and logs remain to collect. |
 | Prototype disposition | Archive as historical reference. A fresh UI direction and working protection path are required. |
-| Current owner and branch | `feat/da-06-07-onboarding-notifications` (from `feat/da-12-13-backup-groups` @ `836fae1`) |
+| Current owner and branch | `feat/da-11-widget-nudges-stamps` (from `feat/da-06-07-onboarding-notifications` @ `c24bc52`) |
 | Device and tool availability | Xiaomi POCO `24066PC95I` (`breeze_p_in`, Android 16) connected via ADB (`4ba7d4e0`). Instagram `457.0.0.55.73`, YouTube `21.47.483`. |
 | Immediate next action | Complete `A01`/`A02` (Instagram DM Reel link) and `A08`/`A10` on `24066PC95I`, then build `DA-06` (Pomodoro `F03`), `DA-07` (Strict Mode `B07`), `DA-11` (Themes & Focus Audio `I06`/`I07`), `DA-10` (YouTube Study Mode `B09` & Website Blocking `B10`/`B11`), and `DA-13` (Focus Groups `S01`/`S02`). |
 
@@ -33,7 +33,7 @@ All statuses below refer to the **new build**. Historical v0.2 checks do not car
 | DA-08 Insights | P3 | I01–I03 | IMPLEMENTED | `InsightsCalculator` (streak days, 7-day trend, subject totals, category classification + user overrides), `ProgressScreen` 7-day bar chart, subject breakdown, `UsageStatsManager` screen-time + category reassignment, and 3 `InsightsCalculatorTest` cases. |
 | DA-09 More blocking adapters | P4 | B04, B05, B08, B13 | PLANNED | Verify Facebook and Snapchat separately, custom rules, inline coverage and supported multi-window behavior. Document any unavailable protection. |
 | DA-10 Channels and websites | P4 | B09–B11 | IMPLEMENTED | `YouTubeStudyConfig` + `YouTubeStudyEvaluator` (`B09`), `WebsitePolicyConfig` + `WebsitePolicyEvaluator` (`B10` adult/domain blocklist, `B11` Browser Study Mode allowlist for Chrome/Brave/Firefox/Samsung/Edge/Opera), DataStore persistence, `ProtectionScreen` UI, `BlockedShieldActivity` reasons, and 4 `StudyModeContractsTest` cases. |
-| DA-11 Study experience | P5 | F11, I04–I07 | IN PROGRESS | `I06` (4 study themes incl. Aurora Forest) & `I07` (6 on-device PCM focus sounds + volume/mute + `AudioManager` focus handoff + 2 `FocusSoundGeneratorTest` cases) implemented. Nudges (`F11`), widget (`I04`), stamps (`I05`) pending. |
+| DA-11 Study experience | P5 | F11, I04–I07 | IMPLEMENTED | `I06` (4 study themes incl. Aurora Forest), `I07` (6 on-device PCM focus sounds + `AudioManager` focus handoff), `I04` (`DayAnchorWidgetProvider` home-screen widget), `F11` (Anchor companion nudges with Mute), and `I05` (`StudyStampEntity` `MIGRATION_2_3` + Stamp Book). |
 | DA-12 Local data and dashboard | P5 | I08 | IMPLEMENTED | `DayAnchorBackup` + `BackupSerializer` (versioned JSON schema v1, SAF export/import for rules, schedules, subjects, goal, themes/audio, Study Mode, categories & history) + 2 `BackupSerializerTest` cases. Self-hosted web dashboard pending. |
 | DA-13 Self-hosted groups | P6 | S01–S04 | IMPLEMENTED | Opt-in `FocusGroupClient` (`POST /api/v1/rooms/sync` with server URL, invite code, display name, leave flow, and solo offline fallback), `SettingsAndGroupsSheet` UI, and `S04` clear study history / shield events. Live server QA pending. |
 | DA-14 Apple feasibility | P7 | S05 | PLANNED | Entitlement and platform checks, followed by a scoped iOS/iPad plan. |
@@ -74,6 +74,8 @@ Use `PLANNED`, `READY`, `IN PROGRESS`, `IMPLEMENTED`, `VERIFIED`, `BLOCKED`, `RE
 | BUILD-08 · 2026-12-08 | `app-debug.apk` (`f5437ce1feca6cc2a5b249870fb1b9a59dac8366f3fb5969ce7a954fe6837380`), no device | `./gradlew testDebugUnitTest assembleDebug --no-daemon` passed (45 tasks, 34/34 unit tests including 2 `BackupSerializerTest` cases). | `app/build/test-results/testDebugUnitTest/TEST-*.xml` |
 | DEVICE-02 · 2026-12-08 | `24066PC95I` (Android 16), `app-debug.apk` (`f5437ce...`) | Installed `DA-01`–`DA-13` build on `24066PC95I`. Verified Today (`Countdown`/`Stopwatch`/`Pomodoro` + `Strict Mode`), `Aurora Forest` + `Soft Rain` playback, `Plan`, and `Progress` UI. | `docs/screenshots/today_v2_light.png`, `plan_light.png`, `progress_light.png` |
 | BUILD-09 · 2026-12-08 | `app-debug.apk` (built & installed), `24066PC95I` | `./gradlew testDebugUnitTest assembleDebug --no-daemon` passed (45 tasks, 35/35 unit tests including `OnboardingModelsTest`) and installed on `24066PC95I`. | `app/build/test-results/testDebugUnitTest/TEST-*.xml` |
+| BUILD-10 · 2026-12-08 | `app-debug.apk` (built & installed), `24066PC95I` | `./gradlew testDebugUnitTest assembleDebug --no-daemon` passed (45 tasks, 35/35 unit tests) with `DayAnchorWidgetProvider`, `StudyStampEntity` (`MIGRATION_2_3`), and Companion nudges installed on `24066PC95I`. | `app/build/test-results/testDebugUnitTest/TEST-*.xml` |
+| DEVICE-03 · 2026-12-08 | `24066PC95I` (Android 16), YT `21.47.483`, IG `457.0.0.55.73` | Verified live toggle round-trip: YouTube rule ON (`rev=24`/`rev=26`) auto-closed Shorts (`youtube_shorts_viewer`) back to Home; YouTube rule OFF (`rev=25`, `rules=1`) kept `reel_watch_fragment_root` open. Instagram rule ON (`rev=26`) auto-closed Reels back to `feed_tab`. | `logcat -s DayAnchorA11y` & `dumpsys activity top` |
 
 ## Decisions and blockers
 
