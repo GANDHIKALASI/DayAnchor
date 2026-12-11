@@ -105,7 +105,7 @@ class FocusNotificationManager(private val context: Context) {
             .setContentIntent(contentIntent)
             .build()
 
-        NotificationManagerCompat.from(context).notify(NOTIFICATION_ID_ONGOING, notification)
+        postNotification(NOTIFICATION_ID_ONGOING, notification)
     }
 
     fun notifyPhaseCompleted(title: String, body: String) {
@@ -125,7 +125,23 @@ class FocusNotificationManager(private val context: Context) {
             .setAutoCancel(true)
             .setContentIntent(contentIntent)
             .build()
-        NotificationManagerCompat.from(context).notify(NOTIFICATION_ID_ALERT, notification)
+        postNotification(NOTIFICATION_ID_ALERT, notification)
+    }
+
+    private fun postNotification(id: Int, notification: android.app.Notification) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        try {
+            NotificationManagerCompat.from(context).notify(id, notification)
+        } catch (_: SecurityException) {
+            // Permission revoked concurrently; ignore safely.
+        }
     }
 
     fun cancelOngoingTimer() {
