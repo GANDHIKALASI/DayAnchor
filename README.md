@@ -5,12 +5,12 @@
 <br /><br />
 
 <p>
-  <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026--35)-1E5C54?style=for-the-badge&logo=android&logoColor=white" alt="Android 8.0+ (API 26-35)" />
-  <img src="https://img.shields.io/badge/Release-v0.3.0--preview.1-D4653B?style=for-the-badge" alt="Preview v0.3.0-preview.1" />
-  <img src="https://img.shields.io/badge/Unit%20Tests-37%2F37%20passing-2A7B62?style=for-the-badge" alt="37 of 37 Unit Tests Passing" />
-  <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-172427?style=for-the-badge&logo=kotlin&logoColor=5CB8A9" alt="Kotlin and Jetpack Compose" />
-  <img src="https://img.shields.io/badge/Privacy-100%25%20Local--First-172427?style=for-the-badge" alt="100% Local-First Privacy" />
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-1E5C54?style=for-the-badge" alt="Apache 2.0 License" /></a>
+  <img src="https://img.shields.io/badge/Android-8.0%2B%20(API%2026--35)-2F54EB?style=for-the-badge&logo=android&logoColor=white" alt="Android 8.0+ (API 26-35)" />
+  <img src="https://img.shields.io/badge/Release-v0.3.0--preview.1-E85D3F?style=for-the-badge" alt="Preview v0.3.0-preview.1" />
+  <img src="https://img.shields.io/badge/Unit%20Tests-39%2F39%20passing-109E75?style=for-the-badge" alt="39 of 39 Unit Tests Passing" />
+  <img src="https://img.shields.io/badge/Kotlin-Jetpack%20Compose-131B2E?style=for-the-badge&logo=kotlin&logoColor=6C8CFF" alt="Kotlin and Jetpack Compose" />
+  <img src="https://img.shields.io/badge/Privacy-100%25%20Local--First-131B2E?style=for-the-badge" alt="100% Local-First Privacy" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-2F54EB?style=for-the-badge" alt="Apache 2.0 License" /></a>
 </p>
 
 <h3>Stop short-form video loops. Keep messages, search, and lectures open.</h3>
