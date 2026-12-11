@@ -971,17 +971,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return false
     }
 
-    private fun isUsageAccessEnabled(): Boolean {
-        val context = getApplication<Application>()
-        val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? AppOpsManager
-            ?: return false
-        val mode = appOps.unsafeCheckOpNoThrow(
-            AppOpsManager.OPSTR_GET_USAGE_STATS,
-            Process.myUid(),
-            context.packageName,
-        )
-        return mode == AppOpsManager.MODE_ALLOWED
-    }
+    private fun isUsageAccessEnabled(): Boolean = usageQuotaRepo.isUsageAccessGranted()
 
     private data class TimerSelections(
         val mode: FocusMode,

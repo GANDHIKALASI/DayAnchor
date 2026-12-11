@@ -41,6 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -110,10 +111,17 @@ fun ProtectionScreen(
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(
-            text = "Protection",
-            style = MaterialTheme.typography.headlineMedium,
-        )
+        Column {
+            Text(
+                text = "Protection",
+                style = MaterialTheme.typography.headlineMedium,
+            )
+            Text(
+                text = "Selective feed blocking & focus shields",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
 
         if (strictLocked) {
             Card(
@@ -133,18 +141,52 @@ fun ProtectionScreen(
         // Live OS health & permission recovery card (B12, S04)
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(22.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            border = BorderStroke(
+                1.dp,
+                if (uiState.protectionHealth.accessibilityEnabled && uiState.protectionHealth.serviceConnected) {
+                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)
+                } else {
+                    MaterialTheme.colorScheme.outline
+                },
+            ),
         ) {
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(
-                    text = "Enforcement health",
-                    style = MaterialTheme.typography.titleMedium,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "Enforcement health",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    val healthy = uiState.protectionHealth.accessibilityEnabled &&
+                        uiState.protectionHealth.serviceConnected
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = if (healthy) {
+                            MaterialTheme.colorScheme.secondaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.error.copy(alpha = 0.14f)
+                        },
+                    ) {
+                        Text(
+                            text = if (healthy) "READY" else "ACTION NEEDED",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (healthy) {
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.error
+                            },
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+                }
                 Text(
                     text = "Accessibility permission: " +
                         if (uiState.protectionHealth.accessibilityEnabled) "Granted" else "Missing",
