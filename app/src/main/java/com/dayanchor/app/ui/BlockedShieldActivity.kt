@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -32,7 +33,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.dayanchor.app.DayAnchorApp
 import com.dayanchor.app.MainActivity
+import com.dayanchor.app.domain.media.AppearancePrefs
 import com.dayanchor.app.ui.theme.DayAnchorTheme
 import java.util.Locale
 
@@ -48,7 +51,11 @@ class BlockedShieldActivity : ComponentActivity() {
         readExtras(intent)
 
         setContent {
-            DayAnchorTheme {
+            val appearancePrefs by (application as DayAnchorApp)
+                .stateStore
+                .appearancePrefs
+                .collectAsState(initial = AppearancePrefs())
+            DayAnchorTheme(themeId = appearancePrefs.themeId) {
                 Scaffold { innerPadding ->
                     Column(
                         modifier = Modifier
