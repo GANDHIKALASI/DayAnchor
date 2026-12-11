@@ -36,7 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.dayanchor.app.DayAnchorApp
 import com.dayanchor.app.MainActivity
-import com.dayanchor.app.domain.media.AppearancePrefs
+import com.dayanchor.app.domain.media.StudyAppearancePrefs
 import com.dayanchor.app.ui.theme.DayAnchorTheme
 import java.util.Locale
 
@@ -55,7 +55,7 @@ class BlockedShieldActivity : ComponentActivity() {
             val appearancePrefs by (application as DayAnchorApp)
                 .stateStore
                 .appearancePrefs
-                .collectAsState(initial = AppearancePrefs())
+                .collectAsState(initial = StudyAppearancePrefs())
             DayAnchorTheme(themeId = appearancePrefs.themeId) {
                 Scaffold { innerPadding ->
                     Column(
