@@ -13,7 +13,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="DayAnchor · Today"
-        android:textColor="#1E5C54"
+        android:textColor="#2F54EB"
         android:textSize="13sp"
         android:textStyle="bold" />
 
@@ -23,7 +23,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
         android:text="0 / 120 min"
-        android:textColor="#162326"
+        android:textColor="#111827"
         android:textSize="20sp"
         android:textStyle="bold" />
 
@@ -33,7 +33,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
         android:text="Tap to start a focus block"
-        android:textColor="#526063"
+        android:textColor="#525E75"
         android:textSize="12sp" />
 
 </LinearLayout>
